@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1b07d24236affbf40b5e51c3eaba2136, type: 3}
+  m_Name: FlexaoCotovelo
+  m_EditorClassIdentifier: 
+  displayName: Flexao do cotovelo
+  instructions: "Fica de p\xE9 ou sentado, com as costas direitas e o bra\xE7o direito
+    ao lado do corpo, com a palma da m\xE3o virada para a frente.\r\n\r\n1. Dobra
+    o cotovelo devagar, levando a m\xE3o em dire\xE7\xE3o ao ombro.\r\n2. Mant\xE9m
+    o ombro e o bra\xE7o junto ao corpo, sem os mexer.\r\n3. Volta a esticar o bra\xE7o
+    devagar at\xE9 \xE0 posi\xE7\xE3o inicial.\r\n\r\nFaz o movimento de forma lenta
+    e controlada, sem for\xE7ar. Interrompe o exerc\xEDcio se sentires dor.."
+  instructionImage: {fileID: 0}
+  joint: 1
+  startAngle: 170
+  targetAngle: 40
+  lowThreshold: 60
+  highThreshold: 150
+  silhouetteTargets:
+  - landmarkIndex: 11
+    position: {x: 0.3, y: 0.4}
+  - landmarkIndex: 12
+    position: {x: 0.7, y: 0.4}
+  - landmarkIndex: 13
+    position: {x: 0.3, y: 0.55}
+  - landmarkIndex: 14
+    position: {x: 0.7, y: 0.55}
+  - landmarkIndex: 23
+    position: {x: 0.38, y: 0.65}
+  - landmarkIndex: 24
+    position: {x: 0.62, y: 0.65}
+  silhouetteTolerance: 0.06
+  silhouetteHoldSeconds: 1.5
