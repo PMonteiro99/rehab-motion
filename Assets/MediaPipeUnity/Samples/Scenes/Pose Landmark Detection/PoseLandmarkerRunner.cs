@@ -161,7 +161,8 @@ namespace Mediapipe.Unity.Sample.PoseLandmarkDetection
 
     private void OnPoseLandmarkDetectionOutput(PoseLandmarkerResult result, Image image, long timestamp)
     {
-      _poseLandmarkerResultAnnotationController.DrawLater(result);
+            RehabMotion.PoseResultBridge.Push(result);
+            _poseLandmarkerResultAnnotationController.DrawLater(result);
       DisposeAllMasks(result);
     }
 
