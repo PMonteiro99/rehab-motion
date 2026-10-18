@@ -533,6 +533,7 @@ GameObject:
   - component: {fileID: 1350316088}
   - component: {fileID: 1350316092}
   - component: {fileID: 1350316093}
+  - component: {fileID: 1350316094}
   m_Layer: 0
   m_Name: PoseRig
   m_TagString: Untagged
@@ -624,6 +625,24 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5fe7fab9f0859c04f9789fd1de375a4b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  swapLeftRight: 1
+--- !u!114 &1350316094
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1350316087}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b2d779048d8adc47a840d5fbb365c3a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  angleSourceBehaviour: {fileID: 1350316092}
+  joint: 1
+  restAngle: 130
+  targetAngle: 90
+  logToConsole: 1
 --- !u!1 &1806680259
 GameObject:
   m_ObjectHideFlags: 0
