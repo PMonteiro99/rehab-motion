@@ -10,6 +10,7 @@ namespace RehabMotion
         [SerializeField] private float cycleSeconds = 4f;
         [SerializeField] private float minElbowAngle = 40f;
         [SerializeField] private float maxElbowAngle = 170f;
+        [SerializeField] private float noiseDegrees = 0f;
 
         private const int LandmarkCount = 33;
 
@@ -19,6 +20,7 @@ namespace RehabMotion
             float t = Mathf.PingPong(Time.time / (cycleSeconds / 2f), 1f);
             float rightElbow = Mathf.Lerp(maxElbowAngle, minElbowAngle, t);
 
+            rightElbow += UnityEngine.Random.Range(-noiseDegrees, noiseDegrees);
             OnPoseFrame?.Invoke(BuildFrame(rightElbow, 170f));
         }
 
