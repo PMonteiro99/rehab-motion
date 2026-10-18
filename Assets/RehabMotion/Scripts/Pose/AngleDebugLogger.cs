@@ -20,7 +20,7 @@ namespace RehabMotion
 
         private void Log(UpperLimbAngles a)
         {
-            Debug.Log($"Cotovelo D: {a.RightElbow:F0}°  | Ombro D: {a.RightShoulder:F0}°");
+            Debug.Log($"Cotovelo E: {a.LeftElbow:F0}°  | Cotovelo D: {a.RightElbow:F0}°");
         }
     }
 }
