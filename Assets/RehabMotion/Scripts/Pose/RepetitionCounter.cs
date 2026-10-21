@@ -54,6 +54,8 @@ namespace RehabMotion
 
         private void OnEnable()
         {
+            if (angleSourceBehaviour == null)
+                angleSourceBehaviour = FindFirstObjectByType<AngleSmoother>();
             _source = angleSourceBehaviour as IAngleSource;
             if (_source == null)
             {
