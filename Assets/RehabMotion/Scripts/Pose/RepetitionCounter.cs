@@ -1,61 +1,110 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace RehabMotion
 {
-    public enum TrackedJoint { LeftElbow, RightElbow, LeftShoulder, RightShoulder }
-
     public struct RepetitionResult
     {
-        public int Number;        // n�mero da repeti��o (1, 2, 3...)
-        public float PeakAngle;   // �ngulo extremo atingido (m�nimo na flex�o, m�ximo na abdu��o)
-        public float Duration;    // segundos desde que saiu do repouso at� voltar
+        public int Number;        // número da repetição (1, 2, 3...)
+        public float PeakAngle;   // ângulo extremo atingido (já corrigido)
+        public float Duration;    // segundos desde que saiu do repouso até voltar
     }
 
+    // Colocar num objeto DENTRO do painel de Execução (ou ativar/desativar por código):
+    // ao ligar, o OnEnable volta a carregar o exercício e a pôr a contagem a zero.
+    //
+    // Correção dos ângulos (exercícios do cotovelo): a câmara única dá ângulos 3D comprimidos
+    // (esticado ≈ 150°, todo dobrado ≈ 85°). Medindo os dois extremos do utilizador (MeasureRaw +
+    // SetCalibration), a escala é refeita para esticado = 175° e todo dobrado = 40°, com
+    // interpolação linear entre os dois. Sem calibração usa valores por omissão.
     public class RepetitionCounter : MonoBehaviour
     {
         public event Action<RepetitionResult> OnRepetition;
 
-        [Header("Fonte de �ngulos (arrastar o AngleSmoother)")]
+        [Header("Fonte de ângulos (arrastar o AngleSmoother)")]
         [SerializeField] private MonoBehaviour angleSourceBehaviour;
 
-        [Header("Exerc�cio")]
-        [SerializeField] private TrackedJoint joint = TrackedJoint.RightElbow;
-        [Tooltip("�ngulo na posi��o de repouso")]
-        [SerializeField] private float restAngle = 150f;
-        [Tooltip("�ngulo que tem de ser atingido para contar")]
-        [SerializeField] private float targetAngle = 60f;
+        [Header("Exercício (se preenchido, ignora os valores manuais)")]
+        [SerializeField] private GameStateManager gameState;
+
+        [Header("Valores manuais (só se o Game State estiver vazio)")]
+        [SerializeField] private TrackedJoint manualJoint = TrackedJoint.RightElbow;
+        [SerializeField] private float manualRestAngle = 150f;
+        [SerializeField] private float manualTargetAngle = 60f;
+
+        [Header("Correção dos ângulos do cotovelo")]
+        [Tooltip("Ângulo MEDIDO pela câmara com o braço esticado (usado se não houver calibração)")]
+        [SerializeField] private float fallbackRawRest = 150f;
+        [Tooltip("Ângulo MEDIDO pela câmara com o cotovelo todo dobrado (usado se não houver calibração)")]
+        [SerializeField] private float fallbackRawFlex = 85f;
 
         [Header("Debug")]
         [SerializeField] private bool logToConsole = true;
 
+        // Ângulos reais para os quais a escala é refeita
+        public const float ExtendedElbowAngle = 175f;
+        public const float FlexedElbowAngle = 40f;
+
         public int Count { get; private set; }
         public bool InTarget { get; private set; }
-        public float CurrentAngle { get; private set; } = float.NaN;
+        public bool IsCalibrating => _calibrating;
 
-        // 0 = em repouso, 1 = no alvo. �til para barras de progresso no jogo.
+        // Ângulo já corrigido
+        public float CurrentAngle { get; private set; } = float.NaN;
+        // Ângulo medido pela câmara, sem correção
+        public float RawAngle { get; private set; } = float.NaN;
+
+        // 0 = em repouso, 1 = no alvo
         public float Progress
         {
             get
             {
                 if (float.IsNaN(CurrentAngle)) return 0f;
-                return Mathf.Clamp01(Mathf.InverseLerp(restAngle, targetAngle, CurrentAngle));
+                return Mathf.Clamp01(Mathf.InverseLerp(_rest, _target, CurrentAngle));
             }
         }
 
+        private struct Sample
+        {
+            public float Time;
+            public float Value;
+        }
+
         private IAngleSource _source;
+        private TrackedJoint _joint;
+        private float _rest;
+        private float _target;
         private bool _targetIsLower;
+
+        // calibração
+        private bool _correctable;
+        private bool _calibrating;
+        private float _rawRest = float.NaN;
+        private float _rawFlex = float.NaN;
+        private readonly List<Sample> _samples = new List<Sample>();
+
+        // repetição em curso
+        private bool _leftRest;
+        private float _leftRestTime;
         private float _peak;
-        private float _repStartTime;
 
         private void OnEnable()
         {
+            if (angleSourceBehaviour == null)
+                angleSourceBehaviour = FindFirstObjectByType<AngleSmoother>();
+            if (gameState == null)
+                gameState = FindFirstObjectByType<GameStateManager>();
+
             _source = angleSourceBehaviour as IAngleSource;
             if (_source == null)
             {
-                Debug.LogError("angleSourceBehaviour n�o implementa IAngleSource");
+                Debug.LogError("RepetitionCounter: angleSourceBehaviour não implementa IAngleSource", this);
                 return;
             }
+
+            LoadExercise();
+            ResetCount();
             _source.OnAngles += Handle;
         }
 
@@ -64,59 +113,180 @@ namespace RehabMotion
             if (_source != null) _source.OnAngles -= Handle;
         }
 
+        private void LoadExercise()
+        {
+            var ex = gameState != null ? gameState.SelectedExercise : null;
+
+            if (ex != null)
+            {
+                _joint = ex.Joint;
+                // Se o movimento começa em ângulo alto (flexão), o repouso é o limiar alto.
+                bool startsHigh = ex.StartAngle > ex.TargetAngle;
+                _rest = startsHigh ? ex.HighThreshold : ex.LowThreshold;
+                _target = startsHigh ? ex.LowThreshold : ex.HighThreshold;
+                _correctable = IsElbow(_joint);
+            }
+            else
+            {
+                _joint = manualJoint;
+                _rest = manualRestAngle;
+                _target = manualTargetAngle;
+                _correctable = false;
+            }
+
+            _targetIsLower = _target < _rest;
+            _rawRest = float.NaN;
+            _rawFlex = float.NaN;
+        }
+
         public void ResetCount()
         {
             Count = 0;
             InTarget = false;
+            CurrentAngle = float.NaN;
+            RawAngle = float.NaN;
+            _calibrating = false;
+            _samples.Clear();
+            _leftRest = false;
         }
+
+        // ---------------------------------------------------------------- calibração
+
+        // Suspende a contagem (os ângulos continuam a ser lidos)
+        public void StartCalibration()
+        {
+            _samples.Clear();
+            _calibrating = true;
+            InTarget = false;
+            _leftRest = false;
+        }
+
+        public void FinishCalibration()
+        {
+            _calibrating = false;
+            _samples.Clear();
+        }
+
+        // Mediana do ângulo medido (sem correção) nos últimos 'windowSeconds'. NaN se faltarem amostras.
+        public float MeasureRaw(float windowSeconds)
+        {
+            float now = Time.time;
+            var values = new List<float>();
+            foreach (Sample s in _samples)
+                if (now - s.Time <= windowSeconds) values.Add(s.Value);
+
+            if (values.Count < 5) return float.NaN;
+            values.Sort();
+            return values[values.Count / 2];
+        }
+
+        // Define os dois extremos medidos. Devolve false (e usa os valores por omissão) se não forem válidos.
+        public bool SetCalibration(float rawRest, float rawFlex)
+        {
+            bool valid = !float.IsNaN(rawRest) && !float.IsNaN(rawFlex) && rawRest - rawFlex >= 25f;
+            _rawRest = valid ? rawRest : float.NaN;
+            _rawFlex = valid ? rawFlex : float.NaN;
+
+            if (logToConsole)
+                Debug.Log(valid
+                    ? $"Calibração: esticado medido {rawRest:F0}° -> {ExtendedElbowAngle:F0}° | dobrado medido {rawFlex:F0}° -> {FlexedElbowAngle:F0}°"
+                    : $"Calibração inválida (esticado {rawRest:F0}°, dobrado {rawFlex:F0}°): a usar valores por omissão {fallbackRawRest:F0}° e {fallbackRawFlex:F0}°");
+
+            return valid;
+        }
+
+        // Refaz a escala: rawRest -> 175°, rawFlex -> 40°, interpolação linear entre os dois
+        private float Correct(float raw)
+        {
+            if (!_correctable) return raw;
+
+            float rest = float.IsNaN(_rawRest) ? fallbackRawRest : _rawRest;
+            float flex = float.IsNaN(_rawFlex) ? fallbackRawFlex : _rawFlex;
+            if (rest - flex < 10f) return raw;
+
+            float t = (rest - raw) / (rest - flex);
+            return Mathf.Clamp(ExtendedElbowAngle - t * (ExtendedElbowAngle - FlexedElbowAngle), 0f, 180f);
+        }
+
+        // ---------------------------------------------------------------- contagem
 
         private void Handle(UpperLimbAngles a)
         {
-            float angle = Select(a);
-            if (float.IsNaN(angle)) return;
+            float raw = Select(a);
+            if (float.IsNaN(raw)) return;
+            RawAngle = raw;
 
+            _samples.Add(new Sample { Time = Time.time, Value = raw });
+            // guarda só os últimos 4 segundos
+            while (_samples.Count > 0 && Time.time - _samples[0].Time > 4f)
+                _samples.RemoveAt(0);
+
+            float angle = Correct(raw);
             CurrentAngle = angle;
-            _targetIsLower = targetAngle < restAngle;
+
+            if (_calibrating) return;
 
             if (!InTarget)
             {
-                bool reachedTarget = _targetIsLower ? angle <= targetAngle : angle >= targetAngle;
-                if (reachedTarget)
+                if (!_leftRest)
+                {
+                    bool left = _targetIsLower ? angle < _rest : angle > _rest;
+                    if (left)
+                    {
+                        _leftRest = true;
+                        _leftRestTime = Time.time;
+                    }
+                }
+
+                bool reached = _targetIsLower ? angle <= _target : angle >= _target;
+                if (reached)
                 {
                     InTarget = true;
                     _peak = angle;
-                    _repStartTime = Time.time;
+                    if (!_leftRest) _leftRestTime = Time.time;
                 }
             }
             else
             {
-                // Atualiza o extremo atingido
                 _peak = _targetIsLower ? Mathf.Min(_peak, angle) : Mathf.Max(_peak, angle);
 
-                bool backToRest = _targetIsLower ? angle >= restAngle : angle <= restAngle;
+                bool backToRest = _targetIsLower ? angle >= _rest : angle <= _rest;
                 if (backToRest)
                 {
                     InTarget = false;
+                    _leftRest = false;
                     Count++;
 
                     var result = new RepetitionResult
                     {
                         Number = Count,
                         PeakAngle = _peak,
-                        Duration = Time.time - _repStartTime
+                        Duration = Time.time - _leftRestTime
                     };
 
                     if (logToConsole)
-                        Debug.Log($"Repeti��o {result.Number} | pico {result.PeakAngle:F0}� | {result.Duration:F1}s");
+                        Debug.Log($"Repetição {result.Number} | pico {result.PeakAngle:F0}° | {result.Duration:F1}s");
 
                     OnRepetition?.Invoke(result);
                 }
             }
+
+            // voltou ao repouso sem chegar ao alvo: nova tentativa
+            if (!InTarget && _leftRest)
+            {
+                bool backToRest = _targetIsLower ? angle >= _rest : angle <= _rest;
+                if (backToRest) _leftRest = false;
+            }
+        }
+
+        private static bool IsElbow(TrackedJoint joint)
+        {
+            return joint == TrackedJoint.LeftElbow || joint == TrackedJoint.RightElbow;
         }
 
         private float Select(UpperLimbAngles a)
         {
-            switch (joint)
+            switch (_joint)
             {
                 case TrackedJoint.LeftElbow: return a.LeftElbow;
                 case TrackedJoint.RightElbow: return a.RightElbow;

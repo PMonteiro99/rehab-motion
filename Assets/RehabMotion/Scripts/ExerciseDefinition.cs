@@ -60,6 +60,9 @@ namespace RehabMotion
         [SerializeField] private float silhouetteTolerance = 0.06f;
         [SerializeField] private float silhouetteHoldSeconds = 1.5f;
 
+        [Header("Sessao")]
+        [SerializeField, Min(1)] private int repetitions = 10;
+
         public string DisplayName => displayName;
         public string Instructions => instructions;
         public Sprite InstructionImage => instructionImage;
@@ -71,6 +74,7 @@ namespace RehabMotion
         public SilhouetteTarget[] SilhouetteTargets => silhouetteTargets;
         public float SilhouetteTolerance => silhouetteTolerance;
         public float SilhouetteHoldSeconds => silhouetteHoldSeconds;
+        public int Repetitions => Mathf.Max(1, repetitions);
 
         // Devolve o ângulo da articulação deste exercício (útil para o B5/B6)
         public float ReadAngle(UpperLimbAngles angles)
