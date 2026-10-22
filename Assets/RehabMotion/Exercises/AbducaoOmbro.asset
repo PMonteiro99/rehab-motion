@@ -27,16 +27,16 @@ MonoBehaviour:
   highThreshold: 80
   silhouetteTargets:
   - landmarkIndex: 11
-    position: {x: 0.3, y: 0.4}
+    position: {x: 0.4325, y: 0.235}
   - landmarkIndex: 12
-    position: {x: 0.7, y: 0.4}
+    position: {x: 0.5675, y: 0.235}
   - landmarkIndex: 13
-    position: {x: 0.3, y: 0.55}
+    position: {x: 0.4081, y: 0.385}
   - landmarkIndex: 14
-    position: {x: 0.7, y: 0.55}
+    position: {x: 0.5919, y: 0.385}
   - landmarkIndex: 23
-    position: {x: 0.38, y: 0.65}
+    position: {x: 0.47, y: 0.5}
   - landmarkIndex: 24
-    position: {x: 0.62, y: 0.65}
-  silhouetteTolerance: 0.06
+    position: {x: 0.53, y: 0.5}
+  silhouetteTolerance: 0.1
   silhouetteHoldSeconds: 1.5

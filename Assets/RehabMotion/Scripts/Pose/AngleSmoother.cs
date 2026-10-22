@@ -9,19 +9,23 @@ namespace RehabMotion
 
         [SerializeField] private MonoBehaviour angleSourceBehaviour;
 
-        // 1 = sem suavização (valor cru). Valores menores = mais suave, mais atraso.
+        // 1 = sem suavizaÃ§Ã£o (valor cru). Valores menores = mais suave, mais atraso.
         [SerializeField, Range(0.05f, 1f)] private float alpha = 0.3f;
+
+        [Tooltip("VariaÃ§Ã£o mÃ¡xima (graus) aceite entre dois fotogramas. Saltos maiores costumam ser erros de profundidade do 3D e sÃ£o ignorados (no mÃ¡ximo 2 fotogramas seguidos).")]
+        [SerializeField] private float maxJump = 60f;
 
         private IAngleSource _source;
         private bool _hasPrev;
         private UpperLimbAngles _prev;
+        private readonly int[] _outliers = new int[4];
 
         private void OnEnable()
         {
             _source = angleSourceBehaviour as IAngleSource;
             if (_source == null)
             {
-                Debug.LogError("angleSourceBehaviour não implementa IAngleSource");
+                Debug.LogError("angleSourceBehaviour nÃ£o implementa IAngleSource");
                 return;
             }
             _source.OnAngles += Handle;
@@ -36,10 +40,10 @@ namespace RehabMotion
         {
             var smooth = new UpperLimbAngles
             {
-                LeftElbow = Smooth(raw.LeftElbow, _prev.LeftElbow),
-                RightElbow = Smooth(raw.RightElbow, _prev.RightElbow),
-                LeftShoulder = Smooth(raw.LeftShoulder, _prev.LeftShoulder),
-                RightShoulder = Smooth(raw.RightShoulder, _prev.RightShoulder),
+                LeftElbow = Smooth(raw.LeftElbow, _prev.LeftElbow, 0),
+                RightElbow = Smooth(raw.RightElbow, _prev.RightElbow, 1),
+                LeftShoulder = Smooth(raw.LeftShoulder, _prev.LeftShoulder, 2),
+                RightShoulder = Smooth(raw.RightShoulder, _prev.RightShoulder, 3),
             };
 
             _prev = smooth;
@@ -47,11 +51,20 @@ namespace RehabMotion
             OnAngles?.Invoke(smooth);
         }
 
-        // Média móvel exponencial. Se o valor novo for NaN (ponto pouco visível), mantém o anterior.
-        private float Smooth(float current, float previous)
+        // MÃ©dia mÃ³vel exponencial. Se o valor novo for NaN (ponto pouco visÃ­vel), mantÃ©m o anterior.
+        // Saltos enormes de um fotograma para o seguinte sÃ£o tratados como erro e ignorados.
+        private float Smooth(float current, float previous, int index)
         {
             if (float.IsNaN(current)) return _hasPrev ? previous : float.NaN;
             if (!_hasPrev || float.IsNaN(previous)) return current;
+
+            if (Mathf.Abs(current - previous) > maxJump && _outliers[index] < 2)
+            {
+                _outliers[index]++;
+                return previous;
+            }
+
+            _outliers[index] = 0;
             return Mathf.Lerp(previous, current, alpha);
         }
     }
