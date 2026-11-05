@@ -50,6 +50,62 @@ namespace RehabMotion
         public bool InTarget { get; private set; }
         public bool IsCalibrating => _calibrating;
 
+        // Articulacao realmente usada (pode ser o lado oposto ao do exercicio, ver DetectSide)
+        public TrackedJoint Joint => _joint;
+
+        public void SetJoint(TrackedJoint joint)
+        {
+            _joint = joint;
+            _correctable = IsElbow(joint);
+        }
+
+        // ---------------------------------------------------------------- deteccao do lado
+
+        private bool _detecting;
+        private float _lMin, _lMax, _rMin, _rMax;
+
+        // Durante alguns segundos o utilizador mexe o braco que vai usar; o lado com maior amplitude e escolhido.
+        public void StartSideDetection()
+        {
+            _detecting = true;
+            _lMin = _rMin = float.PositiveInfinity;
+            _lMax = _rMax = float.NegativeInfinity;
+        }
+
+        public bool FinishSideDetection()
+        {
+            _detecting = false;
+            _samples.Clear();
+            float lr = _lMax >= _lMin ? _lMax - _lMin : 0f;
+            float rr = _rMax >= _rMin ? _rMax - _rMin : 0f;
+
+            if (Mathf.Max(lr, rr) < 20f || Mathf.Abs(lr - rr) < 10f)
+            {
+                if (logToConsole)
+                    Debug.Log($"Lado: nao foi possivel decidir (amplitude esq {lr:F0} / dir {rr:F0}); a usar {_joint}");
+                return false;
+            }
+
+            bool right = rr > lr;
+            bool elbow = IsElbow(_joint);
+            SetJoint(elbow
+                ? (right ? TrackedJoint.RightElbow : TrackedJoint.LeftElbow)
+                : (right ? TrackedJoint.RightShoulder : TrackedJoint.LeftShoulder));
+
+            if (logToConsole)
+                Debug.Log($"Lado detetado: {_joint} (amplitude esq {lr:F0} / dir {rr:F0})");
+            return true;
+        }
+
+        private void TrackSides(UpperLimbAngles a)
+        {
+            bool elbow = IsElbow(_joint);
+            float l = elbow ? a.LeftElbow : a.LeftShoulder;
+            float r = elbow ? a.RightElbow : a.RightShoulder;
+            if (!float.IsNaN(l)) { _lMin = Mathf.Min(_lMin, l); _lMax = Mathf.Max(_lMax, l); }
+            if (!float.IsNaN(r)) { _rMin = Mathf.Min(_rMin, r); _rMax = Mathf.Max(_rMax, r); }
+        }
+
         // Ângulo já corrigido
         public float CurrentAngle { get; private set; } = float.NaN;
         // Ângulo medido pela câmara, sem correção
@@ -146,6 +202,7 @@ namespace RehabMotion
             CurrentAngle = float.NaN;
             RawAngle = float.NaN;
             _calibrating = false;
+            _detecting = false;
             _samples.Clear();
             _leftRest = false;
         }
@@ -212,6 +269,8 @@ namespace RehabMotion
 
         private void Handle(UpperLimbAngles a)
         {
+            if (_detecting) TrackSides(a);
+
             float raw = Select(a);
             if (float.IsNaN(raw)) return;
             RawAngle = raw;

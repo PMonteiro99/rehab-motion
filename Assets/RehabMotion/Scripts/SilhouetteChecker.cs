@@ -30,6 +30,9 @@ namespace RehabMotion
         private bool hasFrame;
         private float holdTimer;
         private bool completed;
+        private readonly SilhouetteMapper mapper = new SilhouetteMapper();
+        // fracao da altura da silhueta = tolerancia do exercicio x este fator
+        [SerializeField] private float toleranceScale = 1.3f;
 
         private void OnEnable()
         {
@@ -108,7 +111,12 @@ namespace RehabMotion
                 Vector2 p = new Vector2(frame.Image[i].x, frame.Image[i].y);
                 if (mirrorX) p.x = 1f - p.x;
 
-                if (Vector2.Distance(p, target.position) > exercise.SilhouetteTolerance)
+                if (mapper.TryDistance(i, p, out float frac))
+                {
+                    if (frac > exercise.SilhouetteTolerance * toleranceScale)
+                        return false;
+                }
+                else if (Vector2.Distance(p, target.position) > exercise.SilhouetteTolerance)
                     return false;
             }
 
