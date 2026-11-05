@@ -1,0 +1,5 @@
+sessions/
+results/
+data/
+__pycache__/
+.venv/
