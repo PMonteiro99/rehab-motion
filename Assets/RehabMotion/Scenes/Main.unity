@@ -941,7 +941,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5b2d779048d8adc47a840d5fbb365c3a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  angleSourceBehaviour: {fileID: 0}
+  angleSourceBehaviour: {fileID: 1704244720}
+  lowerLimbAngleSourceBehaviour: {fileID: 1704244725}
   gameState: {fileID: 152532443}
   manualJoint: 1
   manualRestAngle: 150
@@ -1711,6 +1712,8 @@ GameObject:
   - component: {fileID: 1704244721}
   - component: {fileID: 1704244720}
   - component: {fileID: 1704244719}
+  - component: {fileID: 1704244726}
+  - component: {fileID: 1704244725}
   m_Layer: 0
   m_Name: PoseRig
   m_TagString: Untagged
@@ -1789,6 +1792,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   angleSourceBehaviour: {fileID: 1704244720}
+  lowerLimbAngleSourceBehaviour: {fileID: 1704244725}
 --- !u!4 &1704244724
 Transform:
   m_ObjectHideFlags: 0
@@ -1804,6 +1808,35 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1704244725
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1704244718}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 31d4795b28a07af49bd04d263256e2b6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  angleSourceBehaviour: {fileID: 1704244726}
+  alpha: 0.3
+  maxJump: 60
+--- !u!114 &1704244726
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1704244718}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 66c699887ed768148964776c3db21194, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  poseSourceBehaviour: {fileID: 1704244719}
+  minVisibility: 0.5
 --- !u!1 &1778413785
 GameObject:
   m_ObjectHideFlags: 0

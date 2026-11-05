@@ -1,24 +1,52 @@
+
 using System;
 using UnityEngine;
 
 namespace RehabMotion
 {
-    // Um fotograma do esqueleto (33 pontos, ordem do MediaPipe: 11 = ombro esq., 13 = cotovelo esq., ...)
+    // Um fotograma do esqueleto (33 pontos, ordem do MediaPipe)
     public struct PoseFrame
     {
-        public float Time;          // segundos desde o início da sessão
-        public bool HasPose;        // false se não detetou ninguém
-        public Vector3[] Image;     // x,y normalizados (0–1): para a silhueta
-        public Vector3[] World;     // metros, origem nas ancas: para ângulos 3D
-        public float[] Visibility;  // 0–1 por ponto
+        public float Time;
+        public bool HasPose;
+        public Vector3[] Image;
+        public Vector3[] World;
+        public float[] Visibility;
     }
 
-    // Ângulos do membro superior, em graus
+    // Ângulos dos membros superiores
     public struct UpperLimbAngles
     {
-        public float LeftElbow, RightElbow, LeftShoulder, RightShoulder;
+        public float LeftElbow;
+        public float RightElbow;
+        public float LeftShoulder;
+        public float RightShoulder;
     }
 
-    public interface IPoseSource { event Action<PoseFrame> OnPoseFrame; }
-    public interface IAngleSource { event Action<UpperLimbAngles> OnAngles; }
+    // Ângulos dos membros inferiores
+    public struct LowerLimbAngles
+    {
+        public float LeftKnee;
+        public float RightKnee;
+        public float LeftHip;
+        public float RightHip;
+    }
+
+    // Fonte de dados da pose
+    public interface IPoseSource
+    {
+        event Action<PoseFrame> OnPoseFrame;
+    }
+
+    // Fonte de ângulos dos membros superiores
+    public interface IAngleSource
+    {
+        event Action<UpperLimbAngles> OnAngles;
+    }
+
+    // Fonte de ângulos dos membros inferiores
+    public interface ILowerLimbAngleSource
+    {
+        event Action<LowerLimbAngles> OnAngles;
+    }
 }
