@@ -1,0 +1,7 @@
+{
+  "_nota": "Parâmetros da análise. Os limiares clínicos (repouso/alvo) NÃO estão aqui: vêm do ExerciseDefinition gravado na sessão.",
+  "min_visibility": 0.5,
+  "cutoff_hz": 6.0,
+  "proeminencia_min": 20.0,
+  "intervalo_min_entre_reps_s": 0.8
+}
