@@ -46,6 +46,12 @@ namespace RehabMotion
 
         public TrackedJoint Joint => _joint;
 
+        // Leitura para o SessionRecorder (gravar o contexto usado na contagem)
+        public bool IsCorrectable => _correctable;
+        public float RestThreshold => _rest;
+        public float TargetThreshold => _target;
+        public float EffectiveRawRest => float.IsNaN(_rawRest) ? fallbackRawRest : _rawRest;
+        public float EffectiveRawFlex => float.IsNaN(_rawFlex) ? fallbackRawFlex : _rawFlex;
         public float CurrentAngle { get; private set; } = float.NaN;
         public float RawAngle { get; private set; } = float.NaN;
 

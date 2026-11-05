@@ -341,6 +341,7 @@ GameObject:
   m_Component:
   - component: {fileID: 152532444}
   - component: {fileID: 152532443}
+  - component: {fileID: 152532445}
   m_Layer: 0
   m_Name: GameManager
   m_TagString: Untagged
@@ -383,6 +384,24 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &152532445
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 152532442}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a97fdac80cbedf47a9f3643462cda8e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  poseSourceBehaviour: {fileID: 0}
+  gameState: {fileID: 0}
+  counter: {fileID: 0}
+  recordingEnabled: 1
+  fpsTarget: 30
+  flushEveryNFrames: 30
 --- !u!1 &202267571
 GameObject:
   m_ObjectHideFlags: 0
