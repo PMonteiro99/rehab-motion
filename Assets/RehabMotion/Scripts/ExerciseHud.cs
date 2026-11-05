@@ -42,6 +42,8 @@ namespace RehabMotion
         private GameObject flashPanel;
 
         // Calibração dos extremos do cotovelo (válida durante a sessão)
+        private bool sideKnown;
+        private TrackedJoint sideJoint;
         private bool calibrated;
         private TrackedJoint calibratedJoint;
         private float calRawRest, calRawFlex;
@@ -122,7 +124,7 @@ namespace RehabMotion
             StopRun();
 
             // Novo posicionamento = possivelmente outra pessoa: volta a calibrar
-            if (state == GameState.Positioning) calibrated = false;
+            if (state == GameState.Positioning) { calibrated = false; sideKnown = false; }
 
             foreach (GameObject p in oldPanels)
                 if (p != null) p.SetActive(false);
@@ -190,9 +192,24 @@ namespace RehabMotion
             counterGo.SetActive(true);
             counter.StartCalibration();
 
-            if (IsElbow(ex.Joint))
+            // Lado: deteta qual o braco que o utilizador mexe (uma vez por sessao)
+            if (sideKnown)
             {
-                if (calibrated && calibratedJoint == ex.Joint)
+                counter.SetJoint(sideJoint);
+            }
+            else
+            {
+                counter.StartSideDetection();
+                yield return StartCoroutine(CalibrationStep("Mexe o braço que vais usar\n(dobra e estica o cotovelo)", 4));
+                counter.FinishSideDetection();
+                sideJoint = counter.Joint;
+                sideKnown = true;
+            }
+            RefreshJointTexts();
+
+            if (IsElbow(counter.Joint))
+            {
+                if (calibrated && calibratedJoint == counter.Joint)
                 {
                     counter.SetCalibration(calRawRest, calRawFlex);
                 }
@@ -209,7 +226,7 @@ namespace RehabMotion
                     if (counter.SetCalibration(rawRest, rawFlex))
                     {
                         calibrated = true;
-                        calibratedJoint = ex.Joint;
+                        calibratedJoint = counter.Joint;
                         calRawRest = rawRest;
                         calRawFlex = rawFlex;
                     }
@@ -233,6 +250,12 @@ namespace RehabMotion
 
             countdownRoot.SetActive(false);
             counting = true;
+        }
+
+        private void RefreshJointTexts()
+        {
+            execGoal.text = "Move o " + JointName(counter.Joint) + " de " + ex.StartAngle.ToString("0") + "° até " + ex.TargetAngle.ToString("0") + "°";
+            angleText.text = JointShort(counter.Joint) + ": --";
         }
 
         // Mostra uma instrução com contagem decrescente
@@ -259,7 +282,7 @@ namespace RehabMotion
             float angle = counter.CurrentAngle;
             bool noAngle = float.IsNaN(angle);
 
-            angleText.text = JointShort(ex.Joint) + ": " + (noAngle ? "--" : angle.ToString("0") + "°");
+            angleText.text = JointShort(counter.Joint) + ": " + (noAngle ? "--" : angle.ToString("0") + "°");
             repValue.text = results.Count + " / " + targetReps;
             SetFill(counter.Progress, counter.InTarget);
 
@@ -351,7 +374,8 @@ namespace RehabMotion
 
             var scaler = canvasGo.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            bool portrait = UnityEngine.Screen.height > UnityEngine.Screen.width;
+            scaler.referenceResolution = portrait ? new Vector2(1080f, 1920f) : new Vector2(1920f, 1080f);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
 
@@ -394,10 +418,12 @@ namespace RehabMotion
             NewButton("Terminar", top.transform, V(0.80f, 0.16f), V(0.98f, 0.84f), "Terminar", Grey, () => gsm.ShowSummary());
 
             // Contador de repetições
-            Image reps = NewPanel("Repeticoes", r, V(0.70f, 0.64f), V(0.98f, 0.85f), BarColor);
+            bool portraitUi = UnityEngine.Screen.height > UnityEngine.Screen.width;
+            Image reps = NewPanel("Repeticoes", r, V(portraitUi ? 0.56f : 0.70f, 0.64f), V(0.98f, 0.85f), BarColor);
             TMP_Text repLabel = NewLabel("Rotulo", reps.transform, V(0.05f, 0.66f), V(0.95f, 0.97f), "REPETIÇÕES", 16, 34, TextAlignmentOptions.Center, FontStyles.Bold);
             repLabel.color = new Color(0.85f, 0.88f, 0.93f, 1f);
             repValue = NewLabel("Valor", reps.transform, V(0.05f, 0.03f), V(0.95f, 0.70f), "0 / 0", 40, 160, TextAlignmentOptions.Center, FontStyles.Bold);
+            repValue.textWrappingMode = TextWrappingModes.NoWrap;
 
             // Aviso "repetição concluída"
             Image flash = NewPanel("Aviso", r, V(0.25f, 0.46f), V(0.75f, 0.60f), new Color(Green.r, Green.g, Green.b, 0.92f));

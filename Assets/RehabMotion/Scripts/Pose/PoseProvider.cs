@@ -23,7 +23,7 @@ namespace RehabMotion
             if (!PoseResultBridge.TryTake(out bool hasPose, out var image, out var world, out var vis))
                 return;
 
-            if (hasPose && swapLeftRight)
+            if (hasPose && ShouldSwap())
             {
                 Swap(image);
                 Swap(world);
@@ -38,6 +38,27 @@ namespace RehabMotion
                 World = world,
                 Visibility = vis
             });
+        }
+
+        // No telemovel: camara frontal = imagem espelhada (troca esquerda/direita), traseira = nao troca.
+        // No portatil/Editor usa o valor de 'Swap Left Right'.
+        // true = os dados foram trocados (imagem espelhada): esquerda anatomica fica a esquerda no ecra
+        public static bool SwapApplied { get; private set; } = true;
+
+        private bool ShouldSwap()
+        {
+            SwapApplied = ComputeSwap();
+            return SwapApplied;
+        }
+
+        private bool ComputeSwap()
+        {
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            var src = Mediapipe.Unity.Sample.ImageSourceProvider.ImageSource;
+            if (src != null && src.isPrepared)
+                return src.isFrontFacing ^ src.isHorizontallyFlipped;
+#endif
+            return swapLeftRight;
         }
 
         private static void Swap<T>(T[] a)
