@@ -13,3 +13,6 @@
 *.user
 *.apk
 *.aab
+
+# Credenciais (Supabase / API) - nunca para o GitHub
+analysis/.env

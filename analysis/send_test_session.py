@@ -21,6 +21,11 @@ def main():
         body = f.read()
     req = urllib.request.Request(f"{args.url}/sessions?patient={args.patient}", data=body,
                                  method="POST", headers={"Content-Type": "application/x-ndjson"})
+    try:  # lê a RM_API_KEY do analysis/.env
+        from dotenv import load_dotenv
+        load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+    except ImportError:
+        pass
     key = os.environ.get("RM_API_KEY")
     if key:
         req.add_header("X-API-Key", key)

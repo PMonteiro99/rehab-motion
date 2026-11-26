@@ -1,8 +1,9 @@
 """Modelo da base de dados (SQLAlchemy).
 
 Desenvolvimento: SQLite (ficheiro rehabmotion.db, sem instalar nada).
-Produção:        PostgreSQL -> basta definir a variável de ambiente
-                 RM_DATABASE_URL=postgresql+psycopg://user:pass@host:5432/rehabmotion
+Produção:        Supabase (PostgreSQL) -> definir RM_DATABASE_URL no ficheiro
+                 analysis/.env (ver .env.example). As regras de acesso dos
+                 especialistas (RLS) estão em analysis/supabase/rls.sql.
 
 Privacidade (RGPD): os pacientes são identificados apenas por um CÓDIGO
 anónimo (ex.: P001). Nomes e contactos ficam fora desta base de dados.
@@ -32,6 +33,8 @@ class Patient(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     code: Mapped[str] = mapped_column(String(32), unique=True, index=True)  # ex.: P001
+    # Especialista responsável (id do utilizador no Supabase Auth). Define quem vê o paciente.
+    specialist_id: Mapped[str | None] = mapped_column(String(36), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     sessions: Mapped[list["ExerciseSession"]] = relationship(
@@ -112,10 +115,21 @@ class Repetition(Base):
 if DATABASE_URL.startswith("sqlite:///"):
     os.makedirs(os.path.dirname(os.path.abspath(DATABASE_URL[len("sqlite:///"):])), exist_ok=True)
 
-engine = create_engine(DATABASE_URL, connect_args=(
+if DATABASE_URL.startswith("postgres://"):  # formato copiado do Supabase
+    DATABASE_URL = "postgresql+psycopg://" + DATABASE_URL[len("postgres://"):]
+elif DATABASE_URL.startswith("postgresql://"):
+    DATABASE_URL = "postgresql+psycopg://" + DATABASE_URL[len("postgresql://"):]
+
+engine = create_engine(DATABASE_URL, pool_pre_ping=True, connect_args=(
     {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}))
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 
 
 def init_db():
     Base.metadata.create_all(engine)
+    # Bases criadas antes da coluna specialist_id (ex.: o SQLite local) -> acrescentá-la
+    from sqlalchemy import inspect, text
+    cols = [c["name"] for c in inspect(engine).get_columns("patients")]
+    if "specialist_id" not in cols:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE patients ADD COLUMN specialist_id VARCHAR(36)"))
