@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1b07d24236affbf40b5e51c3eaba2136, type: 3}
+  m_Name: FlexaoJoelho
+  m_EditorClassIdentifier: 
+  displayName: "Joelho Flex\xE3o"
+  instructions: "\tDobra o joelho lentamente e regressa \xE0 posi\xE7\xE3o inicial."
+  instructionImage: {fileID: 0}
+  joint: 5
+  startAngle: 170
+  targetAngle: 90
+  lowThreshold: 100
+  highThreshold: 160
+  silhouetteTargets:
+  - landmarkIndex: 23
+    position: {x: 0.3, y: 0.4}
+  - landmarkIndex: 24
+    position: {x: 0.7, y: 0.4}
+  - landmarkIndex: 25
+    position: {x: 0.3, y: 0.55}
+  - landmarkIndex: 26
+    position: {x: 0.7, y: 0.55}
+  - landmarkIndex: 27
+    position: {x: 0.38, y: 0.65}
+  - landmarkIndex: 28
+    position: {x: 0.62, y: 0.65}
+  silhouetteTolerance: 0.06
+  silhouetteHoldSeconds: 1.5
+  repetitions: 10

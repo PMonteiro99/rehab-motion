@@ -364,6 +364,7 @@ MonoBehaviour:
   availableExercises:
   - {fileID: 11400000, guid: bf41271920d48b749974378d994dbeb6, type: 2}
   - {fileID: 11400000, guid: e9315dae69fce9246bb2c1de3700c090, type: 2}
+  - {fileID: 11400000, guid: 45d3eb7fd367f8745b68f9e2cf630ba4, type: 2}
   startingExerciseIndex: 0
   positioningPanel: {fileID: 72537326}
   instructionPanel: {fileID: 1795126814}
