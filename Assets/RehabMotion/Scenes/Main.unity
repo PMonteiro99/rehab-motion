@@ -399,9 +399,14 @@ MonoBehaviour:
   poseSourceBehaviour: {fileID: 0}
   gameState: {fileID: 0}
   counter: {fileID: 0}
+  patientCode: P001
   recordingEnabled: 1
   fpsTarget: 30
   flushEveryNFrames: 30
+  uploadEnabled: 1
+  apiUrl: awwrwqoplplrpwqlrlqwrwqoopwkkokonqeoenvoewvnwnvoewvujewnvpsijipj
+  apiKey: 
+  timeoutSeconds: 30
 --- !u!1 &202267571
 GameObject:
   m_ObjectHideFlags: 0

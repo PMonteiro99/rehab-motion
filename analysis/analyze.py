@@ -76,6 +76,10 @@ def analyze(session_path, config_path=CONFIG_PATH):
         avisos.append(f"Contagem diferente: jogo={reps_game}, análise (válidas)={resumo['reps_validas']}.")
 
     dur = float(s.t[-1] - s.t[0])
+    # Curva filtrada reduzida a ~10 pontos/s para o gráfico da dashboard
+    passo = max(1, int(round(fps / 10)))
+    serie = {"t": [round(float(x), 2) for x in t_u[::passo]],
+             "angulo": [round(float(x), 1) for x in ang_f[::passo]]}
     return {
         "session_id": s.meta.get("session_id"),
         "exercise": s.meta.get("exercise"),
@@ -92,6 +96,7 @@ def analyze(session_path, config_path=CONFIG_PATH):
         "reps_objetivo": s.meta.get("repetitions_goal"),
         "reps_jogo": reps_game,
         "repeticoes": reps,
+        "serie": serie,
         "resumo": resumo,
         "avisos": avisos + ([f"{s.ignored_lines} linha(s) ignorada(s)."] if s.ignored_lines else []),
     }
