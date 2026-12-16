@@ -1,3 +1,4 @@
+
 using System;
 using UnityEngine;
 
@@ -10,8 +11,10 @@ namespace RehabMotion
         [SerializeField] private int startingExerciseIndex = 0;
 
         [Header("Login do paciente")]
-        [Tooltip("Se ligado, o jogo so comeca depois do login (PatientLoginScreen chama BeginWithExercises).")]
         [SerializeField] private bool requirePatientLogin = true;
+
+        [Tooltip("Usar a interface React através do WebView.")]
+        [SerializeField] private bool useWebViewPatientUI = true;
 
         [Header("Painéis (um por estado)")]
         [SerializeField] private GameObject positioningPanel;
@@ -25,20 +28,27 @@ namespace RehabMotion
         public event Action<GameState> OnStateChanged;
 
         public bool RequirePatientLogin => requirePatientLogin;
+        public bool UseWebViewPatientUI => useWebViewPatientUI;
         public ExerciseDefinition[] AvailableExercises => availableExercises;
         public bool Started { get; private set; }
 
-        // Getter "preguiçoso": outros scripts podem pedir o exercício no OnEnable,
-        // antes de o Awake/Start deste manager ter corrido.
         public ExerciseDefinition SelectedExercise
         {
             get
             {
-                if (selectedExercise == null && availableExercises != null && availableExercises.Length > 0)
+                if (selectedExercise == null &&
+                    availableExercises != null &&
+                    availableExercises.Length > 0)
                 {
-                    int i = Mathf.Clamp(startingExerciseIndex, 0, availableExercises.Length - 1);
+                    int i = Mathf.Clamp(
+                        startingExerciseIndex,
+                        0,
+                        availableExercises.Length - 1
+                    );
+
                     selectedExercise = availableExercises[i];
                 }
+
                 return selectedExercise;
             }
         }
@@ -46,27 +56,36 @@ namespace RehabMotion
         private void Start()
         {
             if (SelectedExercise == null)
-                Debug.LogError("GameStateManager: nenhum ExerciseDefinition atribuído em 'Available Exercises'.", this);
+            {
+                Debug.LogError(
+                    "GameStateManager: nenhum ExerciseDefinition atribuído."
+                );
+            }
 
             if (requirePatientLogin)
             {
-                // Esconde tudo ate o PatientLoginScreen chamar BeginWithExercises
                 SetPanel(positioningPanel, false);
                 SetPanel(instructionPanel, false);
                 SetPanel(executionPanel, false);
                 SetPanel(summaryPanel, false);
 
-                // Garante o ecra de login mesmo se esta cena nao for a primeira a carregar
-                if (FindFirstObjectByType<PatientLoginScreen>() == null)
-                    new GameObject("PatientLoginScreen").AddComponent<PatientLoginScreen>();
+                // Só cria o login antigo quando o React não está a ser utilizado.
+                if (!useWebViewPatientUI &&
+                    FindFirstObjectByType<PatientLoginScreen>() == null)
+                {
+                    new GameObject("PatientLoginScreen")
+                        .AddComponent<PatientLoginScreen>();
+                }
+
                 return;
             }
 
             Begin();
         }
 
-        // Chamado depois do login: so os exercicios do plano do paciente, ja com os valores dele.
-        public void BeginWithExercises(ExerciseDefinition[] exercises, ExerciseDefinition selected)
+        public void BeginWithExercises(
+            ExerciseDefinition[] exercises,
+            ExerciseDefinition selected)
         {
             availableExercises = exercises;
             selectedExercise = selected;
@@ -79,7 +98,6 @@ namespace RehabMotion
             GoTo(GameState.Positioning);
         }
 
-        // Chamar antes de GoTo(Positioning) / Restart() para mudar de exercício
         public void SelectExercise(ExerciseDefinition exercise)
         {
             selectedExercise = exercise;
@@ -97,7 +115,6 @@ namespace RehabMotion
             OnStateChanged?.Invoke(state);
         }
 
-        // Atalhos para ligar a botões no Inspector (UnityEvent não aceita enums)
         public void StartExecution() => GoTo(GameState.Execution);
         public void ShowSummary() => GoTo(GameState.Summary);
         public void Restart() => GoTo(GameState.Positioning);
@@ -106,8 +123,6 @@ namespace RehabMotion
         {
             if (panel == null) return;
 
-            // Se já está ativo e deve continuar, desliga e liga para repetir o OnEnable
-            // (assim cada ecrã reinicia limpo quando voltamos a entrar no estado).
             if (active && panel.activeSelf)
                 panel.SetActive(false);
 
