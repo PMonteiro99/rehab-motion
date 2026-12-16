@@ -97,6 +97,38 @@ namespace RehabMotion
 
         public int Repetitions => Mathf.Max(1, repetitions);
 
+        // ---------------------------------------------------------------- plano do paciente
+
+        // Margens para contar uma repeticao, em fracao da amplitude (inicial -> alvo).
+        // Repouso: sair 20% da amplitude a partir do angulo inicial. Alvo: chegar a 10% do angulo alvo.
+        // (valores provisorios, a validar com a Carla Fernandes / ESS)
+        public const float RestMarginFraction = 0.20f;
+        public const float TargetMarginFraction = 0.10f;
+
+        /// <summary>
+        /// Copia deste exercicio com os valores definidos pelo especialista para o paciente.
+        /// O asset original NAO e alterado (alterar um ScriptableObject em runtime no Editor grava no disco).
+        /// </summary>
+        public ExerciseDefinition CreateRuntimeCopy(int reps, float start, float target)
+        {
+            var copy = Instantiate(this);
+            copy.name = name;                       // o SessionRecorder usa o nome como id do exercicio
+            copy.repetitions = Mathf.Max(1, reps);
+            copy.startAngle = start;
+            copy.targetAngle = target;
+            ComputeThresholds(start, target, out copy.lowThreshold, out copy.highThreshold);
+            return copy;
+        }
+
+        public static void ComputeThresholds(float start, float target, out float low, out float high)
+        {
+            float range = target - start;
+            float restThr = start + RestMarginFraction * range;
+            float targetThr = target - TargetMarginFraction * range;
+            low = Mathf.Min(restThr, targetThr);
+            high = Mathf.Max(restThr, targetThr);
+        }
+
         // Ler ângulos dos membros superiores
         public float ReadAngle(UpperLimbAngles angles)
         {

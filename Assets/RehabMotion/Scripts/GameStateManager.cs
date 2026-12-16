@@ -9,6 +9,10 @@ namespace RehabMotion
         [SerializeField] private ExerciseDefinition[] availableExercises;
         [SerializeField] private int startingExerciseIndex = 0;
 
+        [Header("Login do paciente")]
+        [Tooltip("Se ligado, o jogo so comeca depois do login (PatientLoginScreen chama BeginWithExercises).")]
+        [SerializeField] private bool requirePatientLogin = true;
+
         [Header("Painéis (um por estado)")]
         [SerializeField] private GameObject positioningPanel;
         [SerializeField] private GameObject instructionPanel;
@@ -19,6 +23,10 @@ namespace RehabMotion
 
         public GameState CurrentState { get; private set; }
         public event Action<GameState> OnStateChanged;
+
+        public bool RequirePatientLogin => requirePatientLogin;
+        public ExerciseDefinition[] AvailableExercises => availableExercises;
+        public bool Started { get; private set; }
 
         // Getter "preguiçoso": outros scripts podem pedir o exercício no OnEnable,
         // antes de o Awake/Start deste manager ter corrido.
@@ -40,6 +48,34 @@ namespace RehabMotion
             if (SelectedExercise == null)
                 Debug.LogError("GameStateManager: nenhum ExerciseDefinition atribuído em 'Available Exercises'.", this);
 
+            if (requirePatientLogin)
+            {
+                // Esconde tudo ate o PatientLoginScreen chamar BeginWithExercises
+                SetPanel(positioningPanel, false);
+                SetPanel(instructionPanel, false);
+                SetPanel(executionPanel, false);
+                SetPanel(summaryPanel, false);
+
+                // Garante o ecra de login mesmo se esta cena nao for a primeira a carregar
+                if (FindFirstObjectByType<PatientLoginScreen>() == null)
+                    new GameObject("PatientLoginScreen").AddComponent<PatientLoginScreen>();
+                return;
+            }
+
+            Begin();
+        }
+
+        // Chamado depois do login: so os exercicios do plano do paciente, ja com os valores dele.
+        public void BeginWithExercises(ExerciseDefinition[] exercises, ExerciseDefinition selected)
+        {
+            availableExercises = exercises;
+            selectedExercise = selected;
+            Begin();
+        }
+
+        private void Begin()
+        {
+            Started = true;
             GoTo(GameState.Positioning);
         }
 

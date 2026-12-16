@@ -16,6 +16,7 @@ namespace Mediapipe.Unity.Sample.PoseLandmarkDetection
     [SerializeField] private PoseLandmarkerResultAnnotationController _poseLandmarkerResultAnnotationController;
 
     private Experimental.TextureFramePool _textureFramePool;
+    private float _lastSentRealtime;   // RehabMotion: último fotograma enviado ao MediaPipe
 
     public readonly PoseLandmarkDetectionConfig config = new PoseLandmarkDetectionConfig();
 
@@ -85,6 +86,17 @@ namespace Mediapipe.Unity.Sample.PoseLandmarkDetection
         {
           yield return new WaitWhile(() => isPaused);
         }
+
+        // RehabMotion: só processar fotogramas NOVOS da webcam. Sem isto, com o jogo a 60 fps
+        // e a câmara a 30, o mesmo fotograma era enviado duas vezes ao MediaPipe (trabalho deitado fora).
+        // (Salvaguarda: se a webcam nunca disser que atualizou, processa na mesma a cada 100 ms.)
+        if (imageSource.GetCurrentTexture() is WebCamTexture webCamTexture && !webCamTexture.didUpdateThisFrame
+            && UnityEngine.Time.realtimeSinceStartup - _lastSentRealtime < 0.1f)
+        {
+          yield return null;
+          continue;
+        }
+        _lastSentRealtime = UnityEngine.Time.realtimeSinceStartup;
 
         if (!_textureFramePool.TryGetTextureFrame(out var textureFrame))
         {
@@ -161,7 +173,7 @@ namespace Mediapipe.Unity.Sample.PoseLandmarkDetection
 
     private void OnPoseLandmarkDetectionOutput(PoseLandmarkerResult result, Image image, long timestamp)
     {
-            RehabMotion.PoseResultBridge.Push(result);
+            RehabMotion.PoseResultBridge.Push(result, timestamp);
             _poseLandmarkerResultAnnotationController.DrawLater(result);
       DisposeAllMasks(result);
     }

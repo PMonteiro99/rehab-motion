@@ -62,7 +62,14 @@ namespace RehabMotion
         public bool IsUploading { get; private set; }
         public string CurrentFilePath { get; private set; }
         public string LastAnalysisJson { get; private set; }
-        public string PatientCode { get => patientCode; set => patientCode = value; }
+        // Com login na app, o paciente é sempre o do login; o campo do Inspector só serve para testes.
+        public string PatientCode
+        {
+            get => !string.IsNullOrEmpty(PatientSession.Code) ? PatientSession.Code : patientCode;
+            set => patientCode = value;
+        }
+        public string ApiUrl => apiUrl;
+        public string ApiKey => apiKey;
 
         public string SessionsFolder => Path.Combine(Application.persistentDataPath, "sessions");
         private string SentFolder => Path.Combine(SessionsFolder, "sent");
@@ -105,6 +112,12 @@ namespace RehabMotion
             if (uploadEnabled) StartCoroutine(UploadPending());
         }
 
+        // Chamado depois do login: envia as sessões pendentes deste paciente.
+        public void RetryPending()
+        {
+            if (uploadEnabled && isActiveAndEnabled) StartCoroutine(UploadPending());
+        }
+
         private void OnDisable()
         {
             if (_source != null) _source.OnPoseFrame -= HandleFrame;
@@ -144,7 +157,7 @@ namespace RehabMotion
             _sb.Append("{\"type\":\"session\"");
             Str("uid", Guid.NewGuid().ToString("N"));
             Str("session_id", id);
-            Str("patient", patientCode);
+            Str("patient", PatientCode);
             Str("exercise", exerciseId);
             if (ex != null)
             {
@@ -272,7 +285,15 @@ namespace RehabMotion
                 yield break;
             }
 
-            string patient = ReadPatient(path) ?? patientCode;
+            string patient = ReadPatient(path) ?? PatientCode;
+            bool loggedIn = PatientSession.IsLoggedIn;   // token válido -> envia-o
+            if (!string.IsNullOrEmpty(PatientSession.Code) && patient != PatientSession.Code)
+            {
+                // Sessão de outro paciente (ficou pendente): com login, a API atribuía-a a quem está
+                // com login agora. Fica guardada até esse paciente voltar a entrar.
+                IsUploading = false;
+                yield break;
+            }
             string url = $"{apiUrl.TrimEnd('/')}/sessions?patient={UnityWebRequest.EscapeURL(patient)}";
 
             using (var req = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST))
@@ -281,6 +302,7 @@ namespace RehabMotion
                 req.downloadHandler = new DownloadHandlerBuffer();
                 req.timeout = timeoutSeconds;
                 if (!string.IsNullOrEmpty(apiKey)) req.SetRequestHeader("X-API-Key", apiKey);
+                if (loggedIn) req.SetRequestHeader("Authorization", "Bearer " + PatientSession.Token);
 
                 Debug.Log($"[SessionRecorder] A enviar {Path.GetFileName(path)} ({body.Length / 1024} KB)...");
                 yield return req.SendWebRequest();
@@ -292,6 +314,13 @@ namespace RehabMotion
                     LastAnalysisJson = response;
                     Debug.Log($"[SessionRecorder] Análise concluída: {response}");
                     if (notify) OnAnalysisReady?.Invoke(response);
+                }
+                else if (req.responseCode == 401)
+                {
+                    // Sem login ou login expirado: NÃO é culpa do ficheiro -> fica pendente
+                    string msg = "Sessão guardada. Será enviada depois de voltar a entrar com o código e o PIN.";
+                    Debug.LogWarning($"[SessionRecorder] 401 da API: {response}");
+                    if (notify) OnUploadFailed?.Invoke(msg);
                 }
                 else if (req.result == UnityWebRequest.Result.ProtocolError && req.responseCode >= 400 && req.responseCode < 500)
                 {
