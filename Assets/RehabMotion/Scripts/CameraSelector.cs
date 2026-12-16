@@ -21,6 +21,12 @@ namespace RehabMotion
         [SerializeField] private int mobileWidth = 640;
         [SerializeField] private bool useLiteModelOnMobile = true;
 
+        [Header("PC (webcam)")]
+        [Tooltip("Pede à webcam ~640x480 a 30 fps: imagens mais pequenas = deteção mais rápida no CPU.")]
+        [SerializeField] private bool lightweightOnDesktop = true;
+        [SerializeField] private int desktopWidth = 640;
+        [SerializeField] private int desktopFps = 30;
+
         private GameStateManager gsm;
         private GameObject buttonGo;
         private TMP_Text label;
@@ -97,6 +103,12 @@ namespace RehabMotion
 
             if (changeCamera || changeRes || changeModel)
                 yield return Restart(changeCamera ? wanted : -1);
+#else
+            if (!lightweightOnDesktop) yield break;
+
+            MpSource d = MpProvider.ImageSource;
+            if (d.textureWidth > desktopWidth * 1.3f)
+                yield return RestartDesktop(runner, d);
 #endif
         }
 
@@ -182,6 +194,39 @@ namespace RehabMotion
 
             busy = false;
             UpdateLabel();
+        }
+
+        // PC: escolhe a resolução mais próxima de desktopWidth (e, entre essas, a mais próxima de desktopFps)
+        private IEnumerator RestartDesktop(PoseRunner runner, MpSource src)
+        {
+            busy = true;
+            PickResolution(src, desktopWidth, desktopFps);
+            runner.Play();
+
+            float t = 0f;
+            yield return null;
+            while (!src.isPrepared && t < 15f)
+            {
+                t += Time.unscaledDeltaTime;
+                yield return null;
+            }
+            busy = false;
+            Debug.Log("Camara (PC, modo leve): " + src0Info());
+        }
+
+        private static void PickResolution(MpSource src, int width, int fps)
+        {
+            MpSource.ResolutionStruct[] list = src.availableResolutions;
+            if (list == null || list.Length == 0) return;
+
+            int best = -1;
+            double bestScore = double.MaxValue;
+            for (int i = 0; i < list.Length; i++)
+            {
+                double score = Mathf.Abs(list[i].width - width) * 1000.0 + System.Math.Abs(list[i].frameRate - fps);
+                if (score < bestScore) { bestScore = score; best = i; }
+            }
+            if (best >= 0) src.SelectResolution(best);
         }
 
         private void PickResolution(MpSource src)

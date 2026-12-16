@@ -4,6 +4,12 @@ Arrancar (dentro da pasta analysis/, com o venv ativo):
     uvicorn server.api:app --reload
 Documentação interativa (testar pedidos no browser):
     http://127.0.0.1:8000/docs
+
+Fluxo da app (paciente):
+    POST /auth/patient {code, pin}  -> token (válido 12 h)
+    GET  /me/plan                   -> exercícios atribuídos pelo especialista
+    POST /sessions                  -> envia a sessão (o paciente vem do token)
+Todos com o header "Authorization: Bearer <token>" (exceto o login).
 """
 import hashlib
 import json
@@ -12,30 +18,54 @@ import re
 from datetime import datetime
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from analyze import analyze
-from .database import ExerciseSession, Patient, Repetition, SessionLocal, init_db
+from . import auth
+from .database import (ExerciseSession, Patient, Prescription, Repetition, SessionLocal,
+                       init_db)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RAW_DIR = os.path.join(HERE, "..", "data", "raw")
 API_KEY = os.environ.get("RM_API_KEY")          # se definida, todos os pedidos têm de a enviar
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 PATIENT_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
+# Hash fixo usado quando o código não existe: a resposta demora o mesmo e não revela
+# se um código de paciente existe ou não.
+_DUMMY_HASH = auth.dummy_hash()
 
-app = FastAPI(title="RehabMotion API", version="0.1")
+app = FastAPI(title="RehabMotion API", version="0.2")
 
 
 @app.on_event("startup")
 def _startup():
     os.makedirs(RAW_DIR, exist_ok=True)
     init_db()
+    if len(os.environ.get("RM_TOKEN_SECRET", "")) < 32:
+        print("AVISO: RM_TOKEN_SECRET em falta ou curto no analysis/.env -> o login dos pacientes não funciona.")
 
 
 def check_key(x_api_key: str | None = Header(default=None)):
     if API_KEY and x_api_key != API_KEY:
         raise HTTPException(401, "API key inválida ou em falta (header X-API-Key).")
+
+
+def anon_upload_allowed() -> bool:
+    """Transição: aceitar sessões sem login (como antes) só se RM_ALLOW_ANON_UPLOAD=1."""
+    return os.environ.get("RM_ALLOW_ANON_UPLOAD") == "1"
+
+
+def bearer_code(authorization: str | None) -> str | None:
+    """Código do paciente do header 'Authorization: Bearer ...'; None se não houver header.
+    Header presente mas inválido/expirado -> 401."""
+    if not authorization:
+        return None
+    scheme, _, token = authorization.partition(" ")
+    code = auth.decode_token(token.strip()) if scheme.lower() == "bearer" else None
+    if code is None:
+        raise HTTPException(401, "Sessão expirada ou inválida. Volte a entrar com o código e o PIN.")
+    return code
 
 
 def db():
@@ -79,11 +109,68 @@ def health():
     return {"status": "ok"}
 
 
+class PatientLogin(BaseModel):
+    code: str = Field(pattern=r"^[A-Za-z0-9_-]{1,32}$")
+    pin: str = Field(pattern=r"^\d{6}$")
+
+
+@app.post("/auth/patient", dependencies=[Depends(check_key)])
+def patient_login(body: PatientLogin, database=Depends(db)):
+    """Login do paciente na app com o código e o PIN dados pelo especialista."""
+    code = body.code
+    if not auth.begin_attempt(code):
+        raise HTTPException(429, "Demasiadas tentativas. Aguarde 5 minutos e tente de novo.")
+
+    ok = False
+    try:
+        pat = database.scalar(select(Patient).where(Patient.code == code))
+        stored = pat.pin_hash if pat is not None else None
+        # Compara sempre com um hash (o fictício se não houver), para o tempo de resposta
+        # não revelar se o código existe ou se tem PIN.
+        ok = auth.check_pin(body.pin, stored or _DUMMY_HASH) and stored is not None
+    finally:
+        locked_now = auth.end_attempt(code, ok)
+    if not ok:
+        if locked_now:
+            raise HTTPException(429, "Demasiadas tentativas. Aguarde 5 minutos e tente de novo.")
+        raise HTTPException(401, "Código ou PIN errados.")
+
+    return {"token": auth.make_token(code), "patient": code, "expires_in": auth.TOKEN_LIFETIME_S}
+
+
+def current_patient(authorization: str | None = Header(default=None), database=Depends(db)) -> Patient:
+    code = bearer_code(authorization)
+    if code is None:
+        raise HTTPException(401, "Falta o login (header Authorization: Bearer <token>).")
+    pat = database.scalar(select(Patient).where(Patient.code == code))
+    if pat is None:
+        raise HTTPException(401, "Paciente já não existe.")
+    return pat
+
+
+@app.get("/me/plan", dependencies=[Depends(check_key)])
+def my_plan(pat: Patient = Depends(current_patient), database=Depends(db)):
+    """Exercícios atribuídos (ativos) ao paciente com login. Lista vazia se não houver nenhum."""
+    rows = database.scalars(
+        select(Prescription)
+        .where(Prescription.patient_id == pat.id, Prescription.active.is_(True))
+        .order_by(Prescription.exercise_code)).all()
+    return [{"exercise": p.exercise_code, "name": p.exercise.name, "joint": p.exercise.joint,
+             "reps": p.reps, "start_angle": p.start_angle, "target_angle": p.target_angle}
+            for p in rows]
+
+
 @app.post("/sessions", dependencies=[Depends(check_key)])
 async def upload_session(request: Request,
-                         patient: str | None = Query(None, description="Código anónimo, ex.: P001 (se vazio, usa o do ficheiro)"),
+                         patient: str | None = Query(None, description="Só sem login (transição): código anónimo, ex.: P001"),
+                         authorization: str | None = Header(default=None),
                          database=Depends(db)):
-    """Recebe o .jsonl do Unity (corpo do pedido), analisa e guarda. Reenviar a mesma sessão é seguro."""
+    """Recebe o .jsonl do Unity (corpo do pedido), analisa e guarda. Reenviar a mesma sessão é seguro.
+
+    Com login, o paciente é SEMPRE o do token (ignora o que vem no ficheiro)."""
+    token_code = bearer_code(authorization)
+    if token_code is None and not anon_upload_allowed():
+        raise HTTPException(401, "Falta o login (header Authorization: Bearer <token>).")
     body = await request.body()
     if not body:
         raise HTTPException(400, "Corpo vazio.")
@@ -95,7 +182,7 @@ async def upload_session(request: Request,
         meta = json.loads(body.split(b"\n", 1)[0])
     except json.JSONDecodeError:
         raise HTTPException(400, "A primeira linha não é JSON válido.")
-    patient = patient or meta.get("patient")
+    patient = token_code or patient or meta.get("patient")
     if not patient or not PATIENT_RE.match(patient):
         raise HTTPException(422, "Código de paciente inválido ou em falta (só letras, números, - e _).")
     uid = str(meta.get("uid") or hashlib.sha256(body).hexdigest()[:32])

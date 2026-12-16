@@ -366,6 +366,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: e9315dae69fce9246bb2c1de3700c090, type: 2}
   - {fileID: 11400000, guid: 45d3eb7fd367f8745b68f9e2cf630ba4, type: 2}
   startingExerciseIndex: 0
+  requirePatientLogin: 1
   positioningPanel: {fileID: 72537326}
   instructionPanel: {fileID: 1795126814}
   executionPanel: {fileID: 340948196}
@@ -405,8 +406,8 @@ MonoBehaviour:
   fpsTarget: 30
   flushEveryNFrames: 30
   uploadEnabled: 1
-  apiUrl: awwrwqoplplrpwqlrlqwrwqoopwkkokonqeoenvoewvnwnvoewvujewnvpsijipj
-  apiKey: 
+  apiUrl: http://127.0.0.1:8000
+  apiKey: awwrwqoplplrpwqlrlqwrwqoopwkkokonqeoenvoewvnwnvoewvujewnvpsijipj
   timeoutSeconds: 30
 --- !u!1 &202267571
 GameObject:

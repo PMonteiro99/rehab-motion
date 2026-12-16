@@ -1,20 +1,38 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../supabase.js";
 import { fmtDate, num, sessionDate } from "../format.js";
 import { ErrorBox, Kpi, Loading } from "../components/Status.jsx";
+import PatientForm, { ageOf } from "../components/PatientForm.jsx";
+
+// Próximo código livre no formato P001, P002, ...
+export function nextCode(codes) {
+  const nums = codes.map((c) => /^P(\d+)$/i.exec(c)).filter(Boolean).map((m) => Number(m[1]));
+  const n = (nums.length ? Math.max(...nums) : 0) + 1;
+  return "P" + String(n).padStart(3, "0");
+}
 
 export default function Patients() {
   const [rows, setRows] = useState(null);
   const [error, setError] = useState(null);
+  const [creating, setCreating] = useState(false);
+  const navigate = useNavigate();
 
   useEffect(() => {
     supabase
       .from("patients")
-      .select("id, code, sessions(id, started_at, analyzed_at, reviewed, pct_valid, rom_mean)")
+      .select("id, code, birth_year, pin_updated_at, sessions(id, started_at, analyzed_at, reviewed, pct_valid, rom_mean), prescriptions(id, active)")
       .order("code")
       .then(({ data, error }) => (error ? setError(error) : setRows(data)));
   }, []);
+
+  async function createPatient(values) {
+    const { data: u } = await supabase.auth.getUser();
+    const { error } = await supabase.from("patients").insert({ ...values, specialist_id: u.user.id });
+    if (error) return error.code === "23505" ? `Já existe um paciente com o código ${values.code}.` : error.message;
+    navigate(`/pacientes/${values.code}`);
+    return null;
+  }
 
   if (error) return <ErrorBox error={error} />;
   if (!rows) return <Loading />;
@@ -24,7 +42,18 @@ export default function Patients() {
 
   return (
     <>
-      <h1>Pacientes</h1>
+      <div className="title-row">
+        <h1>Pacientes</h1>
+        {!creating && <button className="btn primary" onClick={() => setCreating(true)}>+ Novo paciente</button>}
+      </div>
+
+      {creating && (
+        <div className="card">
+          <h2>Novo paciente</h2>
+          <PatientForm creating initial={{ code: nextCode(rows.map((p) => p.code)) }}
+            submitLabel="Criar paciente" onSubmit={createPatient} onCancel={() => setCreating(false)} />
+        </div>
+      )}
       <div className="kpis">
         <Kpi label="Pacientes" value={rows.length} />
         <Kpi label="Sessões" value={all.length} />
@@ -34,13 +63,13 @@ export default function Patients() {
       {rows.length === 0 ? (
         <div className="card empty">
           <p>Ainda não tem pacientes atribuídos.</p>
-          <p className="muted small">Os pacientes aparecem aqui depois de serem associados à sua conta (ver <code>analysis/supabase/rls.sql</code>, bloco 5).</p>
+          <p className="muted small">Use “+ Novo paciente” para criar o primeiro.</p>
         </div>
       ) : (
         <div className="card">
           <table>
             <thead>
-              <tr><th>Paciente</th><th className="num">Sessões</th><th>Última sessão</th><th className="num">ROM médio (última)</th><th className="num">Por rever</th><th /></tr>
+              <tr><th>Paciente</th><th className="num">Idade</th><th className="num">Exercícios</th><th>Acesso</th><th className="num">Sessões</th><th>Última sessão</th><th className="num">ROM médio (última)</th><th className="num">Por rever</th><th /></tr>
             </thead>
             <tbody>
               {rows.map((p) => {
@@ -50,6 +79,9 @@ export default function Patients() {
                 return (
                   <tr key={p.id}>
                     <td><Link to={`/pacientes/${p.code}`} className="strong">{p.code}</Link></td>
+                    <td className="num">{p.birth_year ? `${ageOf(p.birth_year)} anos` : "—"}</td>
+                    <td className="num">{p.prescriptions.filter((x) => x.active).length}</td>
+                    <td>{p.pin_updated_at ? <span className="badge good">✓ PIN</span> : <span className="badge warn">● Sem PIN</span>}</td>
                     <td className="num">{ss.length}</td>
                     <td>{last ? fmtDate(sessionDate(last)) : "—"}</td>
                     <td className="num">{last ? num(last.rom_mean, 0, "°") : "—"}</td>

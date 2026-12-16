@@ -111,3 +111,16 @@ label.check { flex-direction: row; align-items: center; gap: 0.5rem; color: var(
 .swatch.dash { height: 0; border-top: 2px dashed var(--text-2); border-radius: 0; }
 .tooltip { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 0.5rem 0.7rem;
   box-shadow: 0 4px 14px rgba(0,0,0,0.12); font-size: 0.9rem; }
+
+/* Gestão do paciente: formulário, acesso (PIN) e plano */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.8rem; }
+.pin-box { border: 1px dashed var(--axis); border-radius: 10px; padding: 0.9rem 1rem; margin: 0.6rem 0 0.9rem; display: flex; flex-direction: column; gap: 0.35rem; }
+.pin-row { display: flex; gap: 1rem; align-items: baseline; }
+.pin-row span { min-width: 4.5rem; }
+.pin { font-size: 1.8rem; letter-spacing: 0.12em; font-variant-numeric: tabular-nums; }
+.num-input { width: 4.5rem; text-align: right; }
+table.plan tr.inactive td { color: var(--text-2); }
+.title-row .btn { margin-left: auto; }
+@media print {
+  .topbar, .btn, .crumbs, .card:not(.print-me) { display: none !important; }
+}

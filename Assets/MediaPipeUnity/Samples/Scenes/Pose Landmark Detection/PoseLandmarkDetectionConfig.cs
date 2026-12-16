@@ -30,7 +30,8 @@ namespace Mediapipe.Unity.Sample.PoseLandmarkDetection
 
     public ImageReadMode ImageReadMode { get; set; } = ImageReadMode.CPUAsync;
 
-    public ModelType Model { get; set; } = ModelType.BlazePoseFull;
+    // RehabMotion: Lite por omissão (Full a ~11 fps no CPU do PC; Lite aproxima-se dos 30 fps).
+    public ModelType Model { get; set; } = ModelType.BlazePoseLite;
     public Tasks.Vision.Core.RunningMode RunningMode { get; set; } = Tasks.Vision.Core.RunningMode.LIVE_STREAM;
 
     public int NumPoses { get; set; } = 1;
