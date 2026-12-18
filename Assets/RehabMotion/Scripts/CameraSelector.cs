@@ -59,7 +59,8 @@ namespace RehabMotion
 
         private void OnState(GameState state)
         {
-            bool show = state == GameState.Positioning || state == GameState.Instruction;
+            // Só depois do login e de escolher um exercício (antes disso a app React ocupa o ecrã)
+            bool show = gsm.Started && (state == GameState.Positioning || state == GameState.Instruction);
             buttonGo.SetActive(show && CameraCount() > 1);
         }
 

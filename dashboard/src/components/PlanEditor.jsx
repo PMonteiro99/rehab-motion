@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "../supabase.js";
 import { jointName } from "../format.js";
 import { ErrorBox, Loading } from "./Status.jsx";
+import { MotionArc } from "../shared/MotionArc.jsx";
 
 // Plano de exercícios do paciente: que exercícios faz e, para cada um,
 // repetições e as duas pontas do movimento (ângulo inicial -> ângulo alvo).
@@ -79,7 +80,7 @@ export default function PlanEditor({ patientId }) {
     <>
       <table className="plan">
         <thead>
-          <tr><th>Atribuído</th><th>Exercício</th><th className="num">Repetições</th><th className="num">Ângulo inicial</th><th className="num">Ângulo alvo</th><th>Movimento</th></tr>
+          <tr><th>Atribuído</th><th>Exercício</th><th className="num">Repetições</th><th className="num">Ângulo inicial</th><th className="num">Ângulo alvo</th><th>Amplitude</th></tr>
         </thead>
         <tbody>
           {rows.map((r, i) => {
@@ -87,12 +88,12 @@ export default function PlanEditor({ patientId }) {
             return (
               <tr key={r.code} className={r.active ? "" : "inactive"}>
                 <td><label className="check"><input type="checkbox" checked={r.active} onChange={set(i, "active")} aria-label={`Atribuir ${r.name}`} /></label></td>
-                <td><span className="strong">{r.name}</span><div className="muted small">{jointName(r.joint)}</div></td>
+                <td><div className="exercise-cell"><MotionArc joint={r.joint} start={parseNum(r.start_angle)} target={parseNum(r.target_angle)} size={44} /><div><strong>{r.name}</strong><div className="sub">{jointName(r.joint)}</div></div></div></td>
                 <td className="num"><input className="num-input" inputMode="numeric" value={r.reps} onChange={set(i, "reps")} disabled={!r.active} aria-label="Repetições" /></td>
                 <td className="num"><input className="num-input" inputMode="decimal" value={r.start_angle} onChange={set(i, "start_angle")} disabled={!r.active} aria-label="Ângulo inicial" /> °</td>
                 <td className="num"><input className="num-input" inputMode="decimal" value={r.target_angle} onChange={set(i, "target_angle")} disabled={!r.active} aria-label="Ângulo alvo" /> °</td>
-                <td className="small">{err ? <span className="error small">{err}</span>
-                  : <span className="muted">{parseNum(r.start_angle)}° → {parseNum(r.target_angle)}° ({Math.abs(parseNum(r.start_angle) - parseNum(r.target_angle))}° de amplitude)</span>}</td>
+                <td>{err ? <span className="inline-msg error">{err}</span>
+                  : <span className="muted num">{Math.abs(parseNum(r.start_angle) - parseNum(r.target_angle))}° de amplitude</span>}</td>
               </tr>
             );
           })}
@@ -100,8 +101,8 @@ export default function PlanEditor({ patientId }) {
       </table>
       <div className="row" style={{ marginTop: "0.9rem" }}>
         <button className="btn primary" onClick={save} disabled={busy}>{busy ? "A guardar…" : "Guardar plano"}</button>
-        {msg?.ok && <span className="ok small">{msg.ok}</span>}
-        {msg?.error && <span className="error small">{msg.error}</span>}
+        {msg?.ok && <span className="inline-msg ok">{msg.ok}</span>}
+        {msg?.error && <span className="inline-msg error">{msg.error}</span>}
       </div>
     </>
   );

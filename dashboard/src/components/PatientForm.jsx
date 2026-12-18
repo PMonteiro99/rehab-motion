@@ -54,31 +54,31 @@ export default function PatientForm({ initial, creating = false, onSubmit, onCan
   const age = ageOf(toNum(v.birth_year));
 
   return (
-    <form className="stack" onSubmit={submit}>
+    <form className="stack" onSubmit={submit} noValidate>
       <div className="form-grid">
         {creating && (
-          <label>Código do paciente
+          <label className="field">Código do paciente
             <input value={v.code} onChange={set("code")} placeholder="P001" autoFocus />
           </label>
         )}
-        <label>Ano de nascimento {age !== null && age >= 0 ? <span className="muted">({age} anos)</span> : null}
+        <label className="field"><span>Ano de nascimento{age !== null && age >= 0 ? <span className="hint"> ({age} anos)</span> : null}</span>
           <input inputMode="numeric" value={v.birth_year} onChange={set("birth_year")} placeholder="1955" />
         </label>
-        <label>Peso (kg)
+        <label className="field">Peso (kg)
           <input inputMode="decimal" value={v.weight_kg} onChange={set("weight_kg")} placeholder="70" />
         </label>
-        <label>Altura (cm)
+        <label className="field">Altura (cm)
           <input inputMode="decimal" value={v.height_cm} onChange={set("height_cm")} placeholder="165" />
         </label>
       </div>
-      <label>Notas clínicas (sem nomes nem contactos)
+      <label className="field"><span>Notas clínicas <span className="hint">sem nomes nem contactos</span></span>
         <textarea rows={3} value={v.notes} onChange={set("notes")} maxLength={4000} />
       </label>
-      {errors.length > 0 && <div className="error">{errors.map((e) => <div key={e}>{e}</div>)}</div>}
+      {errors.length > 0 && <div className="alert error" role="alert">{errors.map((e) => <div key={e}>{e}</div>)}</div>}
       <div className="row">
         <button className="btn primary" disabled={busy}>{busy ? "A guardar…" : submitLabel}</button>
         {onCancel && <button type="button" className="btn ghost" onClick={onCancel}>Cancelar</button>}
-        {saved && !creating && <span className="ok small">✓ Guardado</span>}
+        {saved && !creating && <span className="inline-msg ok">✓ Guardado</span>}
       </div>
     </form>
   );

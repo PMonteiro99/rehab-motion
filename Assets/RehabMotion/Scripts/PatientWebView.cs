@@ -22,6 +22,11 @@ namespace RehabMotion
         private bool busy;
         private bool pageLoaded;
 
+        // Tamanho do ecrã da última vez que a página foi ajustada
+        private int lastScreenWidth;
+        private int lastScreenHeight;
+        private DetectionFpsOverlay fpsOverlay;
+
         [Serializable]
         private class ReactRequest
         {
@@ -29,6 +34,7 @@ namespace RehabMotion
             public string code;
             public string pin;
             public string exercise;
+            public int messageId;
         }
 
         [Serializable]
@@ -40,6 +46,9 @@ namespace RehabMotion
             public int reps;
             public float start_angle;
             public float target_angle;
+            public string last_done_at;
+            public int last_reps_valid;
+            public int last_reps_total;
         }
 
         [Serializable]
@@ -50,6 +59,7 @@ namespace RehabMotion
             public string message;
             public string patient;
             public ExerciseData[] exercises;
+            public PatientMessage[] messages;
         }
 
         private void Start()
@@ -62,20 +72,20 @@ namespace RehabMotion
 
             if (gsm == null)
             {
-                Debug.LogError("[PatientWebView] GameStateManager n�o encontrado.");
+                Debug.LogError("[PatientWebView] GameStateManager não encontrado.");
                 return;
             }
 
             if (recorder == null)
             {
-                Debug.LogError("[PatientWebView] SessionRecorder n�o encontrado.");
+                Debug.LogError("[PatientWebView] SessionRecorder não encontrado.");
                 return;
             }
 
             if (!gsm.UseWebViewPatientUI)
             {
                 Debug.LogWarning(
-                    "[PatientWebView] A interface WebView est� desativada no GameManager."
+                    "[PatientWebView] A interface WebView está desativada no GameManager."
                 );
                 return;
             }
@@ -90,13 +100,56 @@ namespace RehabMotion
                 },
                 ld: message =>
                 {
-                    Debug.Log("[PatientWebView] P�gina carregada: " + message);
+                    Debug.Log("[PatientWebView] Página carregada: " + message);
                     pageLoaded = true;
                 }
             );
 
-            webView.SetVisibility(true);
+            FitToScreen();
+            ShowWebView(true);
             webView.LoadURL("http://localhost:5173/");
+
+            // Botão "Voltar aos exercícios" do resumo
+            gsm.OnExerciseListRequested += ShowExerciseList;
+        }
+
+        // -------------------------------------------------
+        // Ecrã inteiro
+        // -------------------------------------------------
+
+        // Em Windows o plugin fixa o tamanho da página quando arranca. Ao entrar em Play
+        // (ou ao redimensionar a janela) o ecrã muda e a página ficava mais pequena,
+        // com a câmara a aparecer por trás. Aqui reajusta-se sempre que o tamanho muda.
+        private void Update()
+        {
+            if (webView == null) return;
+            if (Screen.width != lastScreenWidth || Screen.height != lastScreenHeight)
+                FitToScreen();
+        }
+
+        private void FitToScreen()
+        {
+            lastScreenWidth = Screen.width;
+            lastScreenHeight = Screen.height;
+
+            // O plugin ignora SetMargins com os mesmos valores da última vez (e 0,0,0,0 já é o
+            // valor inicial), por isso não recalculava o tamanho. Uma margem de 1 px seguida
+            // de 0 obriga-o a medir outra vez o ecrã atual.
+            webView.SetMargins(0, 0, 0, 1);
+            webView.SetMargins(0, 0, 0, 0);
+        }
+
+        // Mostra/esconde a app React. Enquanto está visível, o contador de FPS da deteção
+        // não se desenha por cima (só faz sentido durante o exercício).
+        private void ShowWebView(bool visible)
+        {
+            if (webView == null) return;
+
+            if (visible) FitToScreen();
+            webView.SetVisibility(visible);
+
+            if (fpsOverlay == null) fpsOverlay = FindFirstObjectByType<DetectionFpsOverlay>();
+            if (fpsOverlay != null) fpsOverlay.enabled = !visible;
         }
 
         // -------------------------------------------------
@@ -115,7 +168,7 @@ namespace RehabMotion
             }
             catch (Exception e)
             {
-                Debug.LogError("[PatientWebView] JSON inv�lido: " + e.Message);
+                Debug.LogError("[PatientWebView] JSON inválido: " + e.Message);
                 return;
             }
 
@@ -137,9 +190,19 @@ namespace RehabMotion
                     LogoutPatient();
                     break;
 
+                case "markMessageRead":
+                    if (PatientSession.IsLoggedIn && request.messageId > 0)
+                    {
+                        PatientSession.RemoveMessage(request.messageId);
+                        StartCoroutine(RehabApiClient.MarkMessageRead(
+                            recorder.ApiUrl, recorder.ApiKey, request.messageId,
+                            error => { if (error != null) Debug.LogWarning("[PatientWebView] Mensagem não marcada como lida: " + error); }));
+                    }
+                    break;
+
                 default:
                     Debug.LogWarning(
-                        "[PatientWebView] A��o desconhecida: " + request.action
+                        "[PatientWebView] Ação desconhecida: " + request.action
                     );
                     break;
             }
@@ -156,7 +219,7 @@ namespace RehabMotion
 
             if (string.IsNullOrEmpty(code))
             {
-                SendError("Introduza o c�digo do paciente.");
+                SendError("Introduza o código do paciente.");
                 yield break;
             }
 
@@ -201,6 +264,19 @@ namespace RehabMotion
                 yield break;
             }
 
+            // Mensagens do especialista: se falhar, o login continua sem elas
+            string messagesError = null;
+            yield return RehabApiClient.LoadMessages(
+                recorder.ApiUrl,
+                recorder.ApiKey,
+                error => messagesError = error
+            );
+            if (messagesError != null)
+            {
+                Debug.LogWarning("[PatientWebView] Mensagens não carregadas: " + messagesError);
+                PatientSession.SetMessages(null);
+            }
+
             recorder.RetryPending();
 
             BuildPlanExercises();
@@ -209,9 +285,10 @@ namespace RehabMotion
             {
                 type = "login",
                 success = true,
-                message = "Sess�o iniciada com sucesso.",
+                message = "Sessão iniciada com sucesso.",
                 patient = PatientSession.Code,
-                exercises = exerciseData.ToArray()
+                exercises = exerciseData.ToArray(),
+                messages = CurrentMessages()
             };
 
             busy = false;
@@ -220,7 +297,7 @@ namespace RehabMotion
         }
 
         // -------------------------------------------------
-        // Constru��o do plano
+        // Construção do plano
         // -------------------------------------------------
 
         private void BuildPlanExercises()
@@ -251,7 +328,7 @@ namespace RehabMotion
                 if (asset == null)
                 {
                     Debug.LogWarning(
-                        "[PatientWebView] Exerc�cio n�o encontrado: " +
+                        "[PatientWebView] Exercício não encontrado: " +
                         item.exercise
                     );
 
@@ -273,25 +350,28 @@ namespace RehabMotion
                     joint = item.joint,
                     reps = item.reps,
                     start_angle = item.start_angle,
-                    target_angle = item.target_angle
+                    target_angle = item.target_angle,
+                    last_done_at = item.last_done_at,
+                    last_reps_valid = item.last_reps_valid,
+                    last_reps_total = item.last_reps_total
                 });
             }
 
             Debug.Log(
-                "[PatientWebView] Exerc�cios carregados: " +
+                "[PatientWebView] Exercícios carregados: " +
                 planExercises.Count
             );
         }
 
         // -------------------------------------------------
-        // Sele��o do exerc�cio
+        // Seleção do exercício
         // -------------------------------------------------
 
         private void SelectExercise(string exerciseCode)
         {
             if (!PatientSession.IsLoggedIn)
             {
-                SendError("� necess�rio iniciar sess�o.");
+                SendError("É necessário iniciar sessão.");
                 return;
             }
 
@@ -305,23 +385,64 @@ namespace RehabMotion
 
             if (index < 0 || index >= planExercises.Count)
             {
-                SendError("N�o foi poss�vel encontrar esse exerc�cio.");
+                SendError("Não foi possível encontrar esse exercício.");
                 return;
             }
 
             ExerciseDefinition selected = planExercises[index];
 
             Debug.Log(
-                "[PatientWebView] Exerc�cio selecionado: " +
+                "[PatientWebView] Exercício selecionado: " +
                 selected.DisplayName
             );
 
-            webView.SetVisibility(false);
+            ShowWebView(false);
 
             gsm.BeginWithExercises(
                 planExercises.ToArray(),
                 selected
             );
+        }
+
+        // -------------------------------------------------
+        // Voltar à lista (depois do resumo do exercício)
+        // -------------------------------------------------
+
+        private void ShowExerciseList()
+        {
+            if (webView == null) return;
+
+            ShowWebView(true);
+
+            if (PatientSession.IsLoggedIn)
+                StartCoroutine(RefreshMessages());
+        }
+
+        // Atualiza a lista depois de um exercício: plano (com a última sessão) e mensagens novas.
+        // Se algum pedido falhar, mantém o que já estava no ecrã.
+        private IEnumerator RefreshMessages()
+        {
+            string planError = null;
+            yield return RehabApiClient.LoadPlan(recorder.ApiUrl, recorder.ApiKey, e => planError = e);
+            if (planError == null) BuildPlanExercises();
+
+            string messagesError = null;
+            yield return RehabApiClient.LoadMessages(recorder.ApiUrl, recorder.ApiKey, e => messagesError = e);
+
+            SendResponse(new ReactResponse
+            {
+                type = "refresh",
+                success = true,
+                patient = PatientSession.Code,
+                exercises = exerciseData.ToArray(),
+                messages = CurrentMessages()
+            });
+        }
+
+        private static PatientMessage[] CurrentMessages()
+        {
+            var list = new List<PatientMessage>(PatientSession.Messages);
+            return list.ToArray();
         }
 
         // -------------------------------------------------
@@ -342,10 +463,10 @@ namespace RehabMotion
             {
                 type = "logout",
                 success = true,
-                message = "Sess�o terminada."
+                message = "Sessão terminada."
             };
 
-            webView.SetVisibility(true);
+            ShowWebView(true);
 
             SendResponse(response);
         }
@@ -379,7 +500,7 @@ namespace RehabMotion
             if (webView == null || !pageLoaded)
             {
                 Debug.LogWarning(
-                    "[PatientWebView] WebView ainda n�o est� pronto."
+                    "[PatientWebView] WebView ainda não está pronto."
                 );
                 return;
             }
@@ -395,9 +516,11 @@ namespace RehabMotion
 
         private void OnDestroy()
         {
+            if (gsm != null) gsm.OnExerciseListRequested -= ShowExerciseList;
+
             if (webView != null)
             {
-                webView.SetVisibility(false);
+                ShowWebView(false);
                 Destroy(webView);
             }
         }

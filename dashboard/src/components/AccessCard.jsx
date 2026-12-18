@@ -21,27 +21,27 @@ export default function AccessCard({ patient, onChanged }) {
   }
 
   return (
-    <div className={pin ? "card print-me" : "card"}>
+    <section className={pin ? "panel print-me" : "panel"}>
       <h2>Acesso à app</h2>
       {patient.pin_updated_at
-        ? <p className="small"><span className="badge good">✓ Com acesso</span> PIN definido em {fmtDate(patient.pin_updated_at)}</p>
-        : <p className="small"><span className="badge warn">● Sem acesso</span> O paciente ainda não consegue entrar na app.</p>}
+        ? <p className="row small"><span className="badge good">✓ Com acesso</span><span className="muted">PIN definido a {fmtDate(patient.pin_updated_at)}</span></p>
+        : <p className="row small"><span className="badge warn">● Sem acesso</span><span className="muted">O paciente ainda não consegue entrar na app.</span></p>}
 
       {pin && (
         <div className="pin-box" role="status">
           <div className="muted small">Entregue estes dados ao paciente. O PIN não volta a ser mostrado.</div>
-          <div className="pin-row"><span className="muted">Código</span><strong>{patient.code}</strong></div>
-          <div className="pin-row"><span className="muted">PIN</span><strong className="pin">{pin.slice(0, 3)} {pin.slice(3)}</strong></div>
+          <div className="pin-row"><span>Código</span><strong>{patient.code}</strong></div>
+          <div className="pin-row"><span>PIN</span><strong className="pin">{pin.slice(0, 3)} {pin.slice(3)}</strong></div>
         </div>
       )}
-      {error && <div className="error">{error}</div>}
+      {error && <div className="alert error" role="alert">{error}</div>}
 
-      <div className="row">
+      <div className="row" style={{ marginTop: "1rem" }}>
         <button className="btn primary" onClick={generate} disabled={busy}>
           {busy ? "A gerar…" : patient.pin_updated_at ? "Gerar novo PIN" : "Gerar PIN"}
         </button>
         {pin && <button className="btn ghost" onClick={() => window.print()}>Imprimir</button>}
       </div>
-    </div>
+    </section>
   );
 }

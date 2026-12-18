@@ -5,6 +5,7 @@ Correr (dentro de analysis/, com o venv ativo):
 Usa uma base SQLite temporária; não toca no Supabase.
 """
 import os
+from datetime import timedelta
 import sys
 import tempfile
 
@@ -27,8 +28,8 @@ from sqlalchemy import create_engine, inspect, select, text  # noqa: E402
 
 from server import auth  # noqa: E402
 from server.api import app  # noqa: E402
-from server.database import (Exercise, ExerciseSession, Patient, Prescription,  # noqa: E402
-                             SessionLocal, init_db)
+from server.database import (Exercise, ExerciseSession, Patient, PatientMessage,  # noqa: E402
+                             Prescription, SessionLocal, init_db, utcnow)
 
 SESSION_FILE = os.path.join(ROOT, "sessions", "teste_flexao_cotovelo.jsonl")
 PIN = "482913"
@@ -42,6 +43,7 @@ def hash_pin(pin):
 def client():
     with TestClient(app) as c:
         with SessionLocal() as s:
+            s.execute(text("DELETE FROM patient_messages"))
             s.execute(text("DELETE FROM repetitions"))
             s.execute(text("DELETE FROM sessions"))
             s.execute(text("DELETE FROM prescriptions"))
@@ -143,7 +145,8 @@ def test_plano_so_exercicios_ativos(client):
     r = client.get("/me/plan", headers=bearer(client))
     assert r.status_code == 200
     assert r.json() == [{"exercise": "FlexaoCotovelo", "name": "Flexão do cotovelo", "joint": "RightElbow",
-                         "reps": 8, "start_angle": 160.0, "target_angle": 60.0}]
+                         "reps": 8, "start_angle": 160.0, "target_angle": 60.0,
+                         "last_done_at": None, "last_reps_valid": 0, "last_reps_total": 0}]
 
 
 def test_plano_vazio_devolve_lista_vazia(client):
@@ -225,3 +228,66 @@ def test_login_em_paralelo_nao_passa_do_limite(client):
 def test_hash_ficticio_tem_o_custo_do_pgcrypto():
     from server import api
     assert api._DUMMY_HASH.startswith("$2a$10$")
+
+
+# ------------------------------------------------------------------ mensagens especialista -> paciente
+
+def add_message(code, body, kind="elogio", read=False, age_min=0):
+    with SessionLocal() as s:
+        pat = s.scalar(select(Patient).where(Patient.code == code))
+        m = PatientMessage(patient_id=pat.id, kind=kind, body=body,
+                           created_at=utcnow() - timedelta(minutes=age_min),
+                           read_at=utcnow() if read else None)
+        s.add(m)
+        s.commit()
+        return m.id
+
+
+def clear_messages():
+    with SessionLocal() as s:
+        s.query(PatientMessage).delete()
+        s.commit()
+
+
+def test_mensagens_por_ler_mais_recentes_primeiro(client):
+    clear_messages()
+    add_message("P001", "Gostei muito da sessão.", age_min=30)
+    add_message("P001", "Tente descer mais devagar.", kind="melhorar", age_min=5)
+    add_message("P001", "Já lida", read=True)
+    r = client.get("/me/messages", headers=bearer(client))
+    assert r.status_code == 200
+    data = r.json()
+    assert [m["body"] for m in data] == ["Tente descer mais devagar.", "Gostei muito da sessão."]
+    assert data[0]["kind"] == "melhorar"
+
+
+def test_mensagens_de_outro_paciente_nao_aparecem(client):
+    clear_messages()
+    add_message("P002", "Para o P002")
+    assert client.get("/me/messages", headers=bearer(client)).json() == []
+
+
+def test_marcar_como_lida(client):
+    clear_messages()
+    mid = add_message("P001", "Boa!")
+    h = bearer(client)
+    r = client.post(f"/me/messages/{mid}/read", headers=h)
+    assert r.status_code == 200 and r.json()["read_at"]
+    assert client.get("/me/messages", headers=h).json() == []
+    # repetir não dá erro e mantém a data
+    assert client.post(f"/me/messages/{mid}/read", headers=h).json()["read_at"] [:19] == r.json()["read_at"][:19]
+
+
+def test_nao_marca_mensagem_de_outro_paciente(client):
+    clear_messages()
+    mid = add_message("P002", "Para o P002")
+    assert client.post(f"/me/messages/{mid}/read", headers=bearer(client)).status_code == 404
+
+
+def test_mensagens_sem_token_401(client):
+    assert client.get("/me/messages").status_code == 401
+
+
+def test_plano_inclui_ultima_sessao_vazia(client):
+    item = client.get("/me/plan", headers=bearer(client)).json()[0]
+    assert item["last_done_at"] is None and item["last_reps_total"] == 0
