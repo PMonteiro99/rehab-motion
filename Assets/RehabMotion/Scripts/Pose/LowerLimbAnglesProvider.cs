@@ -1,4 +1,3 @@
-
 using System;
 using UnityEngine;
 
@@ -56,7 +55,11 @@ namespace RehabMotion
 
                 // Ângulos das ancas
                 LeftHip = Angle(f, 11, 23, 25),
-                RightHip = Angle(f, 12, 24, 26)
+                RightHip = Angle(f, 12, 24, 26),
+
+                // Ângulos dos tornozelos
+                LeftAnkle = Angle(f, 25, 27, 31),
+                RightAnkle = Angle(f, 26, 28, 32)
             };
 
             OnAngles?.Invoke(angles);

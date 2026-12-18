@@ -30,6 +30,8 @@ namespace RehabMotion
         public float RightKnee;
         public float LeftHip;
         public float RightHip;
+        public float LeftAnkle;
+        public float RightAnkle;
     }
 
     // Fonte de dados da pose
