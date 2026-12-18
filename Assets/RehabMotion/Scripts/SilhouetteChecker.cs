@@ -69,6 +69,8 @@ namespace RehabMotion
         private void Update()
         {
             if (completed || exercise == null) return;
+            // Inicio guiado (SessionStartFlow) ligado: este verificador antigo nao avanca o jogo
+            if (gameState != null && gameState.UseGuidedStart) return;
 
             bool fit = hasFrame
                        && (Time.time - lastFrameTime) <= maxFrameAgeSeconds

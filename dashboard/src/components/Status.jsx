@@ -11,12 +11,17 @@ export function Valid({ value }) {
     : <span className="badge bad">✕ Inválida</span>;
 }
 
+// Indicadores lado a lado, num só painel
+export function Stats({ children }) {
+  return <div className="stats">{children}</div>;
+}
+
 export function Kpi({ label, value, hint }) {
   return (
-    <div className="kpi">
-      <div className="kpi-label">{label}</div>
-      <div className="kpi-value">{value}</div>
-      {hint && <div className="kpi-hint">{hint}</div>}
+    <div className="stat">
+      <span className="stat-label">{label}</span>
+      <span className="stat-value">{value}</span>
+      {hint && <span className="stat-hint">{hint}</span>}
     </div>
   );
 }
@@ -24,5 +29,5 @@ export function Kpi({ label, value, hint }) {
 export function Loading() { return <p className="muted">A carregar…</p>; }
 
 export function ErrorBox({ error }) {
-  return <div className="error">Erro: {error.message || String(error)}</div>;
+  return <div className="alert error" role="alert">Não foi possível carregar: {error.message || String(error)}</div>;
 }

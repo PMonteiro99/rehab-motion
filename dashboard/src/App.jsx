@@ -20,9 +20,10 @@ export default function App() {
   if (!configOk) {
     return (
       <div className="center-page">
-        <div className="card narrow">
-          <h1>Falta configurar</h1>
-          <p>Cria o ficheiro <code>dashboard/.env</code> a partir de <code>.env.example</code> e reinicia o <code>npm run dev</code>.</p>
+        <div className="panel">
+          <h1>Falta configurar o Supabase</h1>
+          <p>Crie o ficheiro <code>dashboard/.env</code> a partir de <code>.env.example</code> e reinicie o <code>npm run dev</code>.</p>
+          <p className="muted small">Para ver o dashboard com dados de exemplo, ponha <code>VITE_DEMO=1</code> no mesmo ficheiro.</p>
         </div>
       </div>
     );

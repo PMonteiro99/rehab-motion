@@ -6,17 +6,26 @@ namespace RehabMotion
 {
     public class GameStateManager : MonoBehaviour
     {
-        [Header("Exerc�cios")]
+        [Header("Exercícios")]
         [SerializeField] private ExerciseDefinition[] availableExercises;
         [SerializeField] private int startingExerciseIndex = 0;
 
         [Header("Login do paciente")]
         [SerializeField] private bool requirePatientLogin = true;
 
-        [Tooltip("Usar a interface React atrav�s do WebView.")]
+        [Tooltip("Usar a interface React através do WebView.")]
         [SerializeField] private bool useWebViewPatientUI = true;
 
-        [Header("Pain�is (um por estado)")]
+        [Header("Início do exercício")]
+        [Tooltip("Início universal sem cliques (SessionStartFlow): distância -> braços em T -> 3, 2, 1. " +
+                 "Desligado = silhueta antiga + ecrã de instruções com botão.")]
+        [SerializeField] private bool useGuidedStart = true;
+
+        [Tooltip("Pedir ao paciente que mexa o braço que vai usar antes de contar (deteção do lado). " +
+                 "Desligado = usa o lado definido no plano pelo especialista.")]
+        [SerializeField] private bool askSideBeforeStart = false;
+
+        [Header("Painéis (um por estado)")]
         [SerializeField] private GameObject positioningPanel;
         [SerializeField] private GameObject instructionPanel;
         [SerializeField] private GameObject executionPanel;
@@ -27,8 +36,13 @@ namespace RehabMotion
         public GameState CurrentState { get; private set; }
         public event Action<GameState> OnStateChanged;
 
+        // O resumo pediu para voltar à lista de exercícios (a PatientWebView mostra a app React).
+        public event Action OnExerciseListRequested;
+
         public bool RequirePatientLogin => requirePatientLogin;
         public bool UseWebViewPatientUI => useWebViewPatientUI;
+        public bool UseGuidedStart => useGuidedStart;
+        public bool AskSideBeforeStart => askSideBeforeStart;
         public ExerciseDefinition[] AvailableExercises => availableExercises;
         public bool Started { get; private set; }
 
@@ -58,7 +72,7 @@ namespace RehabMotion
             if (SelectedExercise == null)
             {
                 Debug.LogError(
-                    "GameStateManager: nenhum ExerciseDefinition atribu�do."
+                    "GameStateManager: nenhum ExerciseDefinition atribuído."
                 );
             }
 
@@ -69,7 +83,7 @@ namespace RehabMotion
                 SetPanel(executionPanel, false);
                 SetPanel(summaryPanel, false);
 
-                // S� cria o login antigo quando o React n�o est� a ser utilizado.
+                // Só cria o login antigo quando o React não está a ser utilizado.
                 if (!useWebViewPatientUI &&
                     FindFirstObjectByType<PatientLoginScreen>() == null)
                 {
@@ -107,7 +121,8 @@ namespace RehabMotion
         {
             CurrentState = state;
 
-            SetPanel(positioningPanel, state == GameState.Positioning);
+            // Com o início guiado, o painel antigo da silhueta fica sempre desligado
+            SetPanel(positioningPanel, state == GameState.Positioning && !useGuidedStart);
             SetPanel(instructionPanel, state == GameState.Instruction);
             SetPanel(executionPanel, state == GameState.Execution);
             SetPanel(summaryPanel, state == GameState.Summary);
@@ -118,6 +133,19 @@ namespace RehabMotion
         public void StartExecution() => GoTo(GameState.Execution);
         public void ShowSummary() => GoTo(GameState.Summary);
         public void Restart() => GoTo(GameState.Positioning);
+
+        // Volta à lista de exercícios da app. Sem WebView (login antigo), recomeça o exercício.
+        public void ShowExerciseList()
+        {
+            if (OnExerciseListRequested == null)
+            {
+                Restart();
+                return;
+            }
+
+            GoTo(GameState.Menu);
+            OnExerciseListRequested.Invoke();
+        }
 
         private static void SetPanel(GameObject panel, bool active)
         {

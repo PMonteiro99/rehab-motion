@@ -1,16 +1,17 @@
 import { Link } from "react-router-dom";
-import { supabase } from "../supabase.js";
+import { isDemo, supabase } from "../supabase.js";
+import { Brand } from "../shared/MotionArc.jsx";
 
 export default function Layout({ user, children }) {
   return (
     <div className="app">
       <header className="topbar">
-        <Link to="/" className="brand">
-          <span className="brand-mark" aria-hidden="true" />
-          RehabMotion <span className="muted">· Área do especialista</span>
+        <Link to="/" className="rm-brand-link" style={{ textDecoration: "none" }}>
+          <Brand role="Área do especialista" />
         </Link>
         <div className="topbar-right">
-          <span className="muted small">{user.email}</span>
+          {isDemo && <span className="badge info demo-flag">Modo demonstração</span>}
+          <span>{user.email}</span>
           <button className="btn ghost" onClick={() => supabase.auth.signOut()}>Sair</button>
         </div>
       </header>

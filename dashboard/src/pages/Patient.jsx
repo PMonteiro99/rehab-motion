@@ -7,6 +7,7 @@ import ProgressChart from "../components/ProgressChart.jsx";
 import PatientForm, { ageOf } from "../components/PatientForm.jsx";
 import AccessCard from "../components/AccessCard.jsx";
 import PlanEditor from "../components/PlanEditor.jsx";
+import MessageComposer from "../components/MessageComposer.jsx";
 
 const PATIENT_COLS = "id, code, birth_year, weight_kg, height_cm, notes, pin_updated_at";
 
@@ -48,7 +49,7 @@ export default function Patient() {
     const m = new Map();
     sessions.forEach((s) => {
       const k = `${s.exercise}|${s.joint}`;
-      if (!m.has(k)) m.set(k, { key: k, label: `${s.exercise_name || s.exercise} · ${jointName(s.joint)}` });
+      if (!m.has(k)) m.set(k, { key: k, label: `${s.exercise_name || s.exercise} (${jointName(s.joint).toLowerCase()})` });
     });
     return [...m.values()];
   }, [sessions]);
@@ -59,8 +60,8 @@ export default function Patient() {
   if (patient === undefined || !sessions) return <Loading />;
   if (patient === null) return (
     <>
-      <div className="crumbs"><Link to="/">Pacientes</Link> / {code}</div>
-      <div className="card empty"><p>Paciente {code} não encontrado (ou não está associado à sua conta).</p></div>
+      <nav className="crumbs"><Link to="/">Pacientes</Link><span>/</span><span>{code}</span></nav>
+      <section className="panel empty"><p>O paciente {code} não existe ou não está associado à sua conta.</p></section>
     </>
   );
 
@@ -70,68 +71,84 @@ export default function Patient() {
 
   return (
     <>
-      <div className="crumbs"><Link to="/">Pacientes</Link> / {code}</div>
-      <h1>Paciente {code}</h1>
-      <p className="muted small">
-        {age !== null ? `${age} anos` : "Idade —"} · {num(patient.weight_kg, 1, " kg")} · {num(patient.height_cm, 0, " cm")}
-        {bmi ? ` · IMC ${num(bmi, 1)}` : ""}
-      </p>
+      <div className="page-head">
+        <nav className="crumbs"><Link to="/">Pacientes</Link><span>/</span><span>{code}</span></nav>
+        <div className="title-row"><h1>Paciente {code}</h1></div>
+        <p className="meta">
+          <span>{age !== null ? `${age} anos` : "Idade por preencher"}</span>
+          <span>{num(patient.weight_kg, 1, " kg")}</span>
+          <span>{num(patient.height_cm, 0, " cm")}</span>
+          {bmi ? <span>IMC {num(bmi, 1)}</span> : null}
+        </p>
+      </div>
 
       <div className="grid-2">
-        <div className="card">
+        <section className="panel">
           <h2>Dados do paciente</h2>
           <PatientForm key={patient.id} initial={patient} onSubmit={savePatient} />
-        </div>
+        </section>
         <AccessCard patient={patient} onChanged={loadPatient} />
       </div>
 
-      <div className="card" style={{ marginTop: "1.2rem" }}>
-        <h2>Plano de exercícios</h2>
-        <p className="muted small">Só os exercícios atribuídos aparecem na app do paciente. O ângulo inicial e o alvo são as duas pontas do movimento.</p>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Plano de exercícios</h2>
+          <p>Só os exercícios atribuídos aparecem na app. O ângulo inicial e o alvo são as duas pontas do movimento.</p>
+        </div>
         <PlanEditor patientId={patient.id} />
-      </div>
+      </section>
 
       {sessions.length === 0 ? (
-        <div className="card empty"><p>Sem sessões registadas.</p></div>
+        <section className="panel empty">
+          <p>Ainda não há sessões registadas.</p>
+          <p className="small">Aparecem aqui assim que o paciente fizer o primeiro exercício na app.</p>
+        </section>
       ) : (
         <>
-          <div className="filters">
-            <label>Exercício
-              <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-                {groups.map((g) => <option key={g.key} value={g.key}>{g.label}</option>)}
-              </select>
-            </label>
-          </div>
-
-          <div className="card">
-            <h2>Evolução da amplitude (ROM médio por sessão)</h2>
+          <section className="panel">
+            <div className="panel-head">
+              <h2>Evolução da amplitude</h2>
+              <div className="filters">
+                <label className="field">
+                  <span className="sr-only">Exercício</span>
+                  <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Exercício">
+                    {groups.map((g) => <option key={g.key} value={g.key}>{g.label}</option>)}
+                  </select>
+                </label>
+              </div>
+            </div>
             <ProgressChart sessions={shown} />
-          </div>
-
-          <div className="card">
-            <h2>Sessões</h2>
+            <h3>Sessões</h3>
             <table>
               <thead>
-                <tr><th>Data</th><th>Exercício</th><th className="num">Repetições válidas</th><th className="num">ROM médio</th><th className="num">ROM máx.</th><th className="num">Frames válidos</th><th>Estado</th><th /></tr>
+                <tr><th>Data</th><th>Exercício</th><th className="num">Repetições válidas</th><th className="num">ROM médio</th><th className="num">ROM máx.</th><th className="num">Frames válidos</th><th>Revisão</th><th /></tr>
               </thead>
               <tbody>
                 {[...shown].reverse().map((s) => (
                   <tr key={s.uid}>
                     <td>{fmtDate(sessionDate(s))}</td>
-                    <td>{s.exercise_name || s.exercise}<div className="muted small">{jointName(s.joint)}</div></td>
-                    <td className="num">{s.reps_valid}/{s.reps_total}{s.reps_goal ? <span className="muted small"> (obj. {s.reps_goal})</span> : null}</td>
+                    <td>{s.exercise_name || s.exercise}<div className="sub">{jointName(s.joint)}</div></td>
+                    <td className="num">{s.reps_valid} de {s.reps_total}{s.reps_goal ? <div className="sub">objetivo {s.reps_goal}</div> : null}</td>
                     <td className="num">{num(s.rom_mean, 0, "°")}</td>
                     <td className="num">{num(s.rom_max, 0, "°")}</td>
                     <td className="num">{num(s.frames_valid_pct, 0, "%")}</td>
-                    <td><Reviewed value={s.reviewed} />{s.warnings?.length ? <span className="badge warn" title={s.warnings.join("\n")}>⚠ {s.warnings.length}</span> : null}</td>
-                    <td className="num"><Link to={`/sessoes/${s.uid}`}>Ver →</Link></td>
+                    <td><div className="row" style={{ gap: "0.3rem" }}><Reviewed value={s.reviewed} />{s.warnings?.length ? <span className="badge warn" title={s.warnings.join("\n")}>⚠ {s.warnings.length} {s.warnings.length === 1 ? "aviso" : "avisos"}</span> : null}</div></td>
+                    <td className="num"><Link to={`/sessoes/${s.uid}`}>Abrir sessão</Link></td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </section>
         </>
       )}
+
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Mensagem para o paciente</h2>
+          <p>Para uma mensagem sobre uma sessão concreta, abra a sessão.</p>
+        </div>
+        <MessageComposer patientId={patient.id} compact />
+      </section>
     </>
   );
 }

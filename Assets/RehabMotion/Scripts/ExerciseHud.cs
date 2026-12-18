@@ -11,15 +11,19 @@ namespace RehabMotion
     // Ecrãs de Instrução, Execução (com contagem de repetições) e Resumo.
     // Cria-se sozinho ao iniciar a cena (basta existir um GameStateManager) e
     // substitui os painéis antigos InstructionPanel / ExecutionPanel / SummaryPanel,
-    // que ficam desligados. O posicionamento (silhueta) não é alterado.
+    // que ficam desligados.
+    // Com o início guiado (GameStateManager > Use Guided Start) a distância, a calibração e a
+    // contagem 3-2-1 são feitas antes pelo SessionStartFlow; aqui só se conta.
     public class ExerciseHud : MonoBehaviour
     {
-        private static readonly Color PanelColor = new Color(0.06f, 0.08f, 0.12f, 0.92f);
-        private static readonly Color BarColor = new Color(0f, 0f, 0f, 0.60f);
-        private static readonly Color Green = new Color(0.18f, 0.72f, 0.33f, 1f);
-        private static readonly Color Blue = new Color(0.30f, 0.60f, 1f, 1f);
-        private static readonly Color Amber = new Color(1f, 0.78f, 0.25f, 1f);
-        private static readonly Color Grey = new Color(0.35f, 0.40f, 0.48f, 1f);
+        // Paleta igual à da app e do dashboard (design/tokens.css)
+        private static readonly Color PanelColor = new Color(0.07f, 0.19f, 0.17f, 0.94f);  // tinta
+        private static readonly Color BarColor = new Color(0.07f, 0.19f, 0.17f, 0.78f);
+        private static readonly Color Pine = new Color(0.11f, 0.42f, 0.36f, 1f);            // botão principal
+        private static readonly Color Green = new Color(0.54f, 0.85f, 0.75f, 1f);           // menta: certo / no alvo
+        private static readonly Color Blue = new Color(0.62f, 0.78f, 0.98f, 1f);            // quase lá
+        private static readonly Color Amber = new Color(0.96f, 0.74f, 0.33f, 1f);           // aviso
+        private static readonly Color Grey = new Color(0.27f, 0.36f, 0.34f, 1f);            // botão secundário
 
         private static Sprite roundedSprite;
 
@@ -173,14 +177,41 @@ namespace RehabMotion
             flashUntil = 0f;
 
             execTitle.text = ex.DisplayName;
-            execGoal.text = "Move o " + JointName(ex.Joint) + " de " + ex.StartAngle.ToString("0") + "° até " + ex.TargetAngle.ToString("0") + "°";
+            execGoal.text = "Mova o " + JointName(ex.Joint) + " de " + ex.StartAngle.ToString("0") + "° até " + ex.TargetAngle.ToString("0") + "°";
             repValue.text = "0 / " + targetReps;
             angleText.text = JointShort(ex.Joint) + ": --";
-            feedbackText.text = "Prepara-te";
+            feedbackText.text = "Prepare-se";
             feedbackText.color = Color.white;
             SetFill(0f, false);
 
-            StartCoroutine(RunCountdown());
+            if (gsm.UseGuidedStart) StartCoroutine(StartCountingNow());
+            else StartCoroutine(RunCountdown());
+        }
+
+        // Início guiado: a contagem 3-2-1 e a calibração em T já foram feitas pelo SessionStartFlow
+        private IEnumerator StartCountingNow()
+        {
+            counterGo.SetActive(true);
+            counter.StartCalibration();
+
+            if (gsm.AskSideBeforeStart)
+            {
+                countdownRoot.SetActive(true);
+                counter.StartSideDetection();
+                yield return StartCoroutine(CalibrationStep("Mexa o braço que vai usar\n(dobre e estique o cotovelo)", 4));
+                counter.FinishSideDetection();
+                countdownRoot.SetActive(false);
+            }
+            // sem deteção: fica o lado do plano do especialista (ex.: RightElbow)
+
+            RefreshJointTexts();
+
+            if (IsElbow(counter.Joint))
+                counter.SetRestOnlyCalibration(BodyCalibration.ExtendedRawFor(counter.Joint));
+
+            counter.FinishCalibration();
+            feedbackText.text = "Faça o movimento devagar";
+            counting = true;
         }
 
         private IEnumerator RunCountdown()
@@ -200,7 +231,7 @@ namespace RehabMotion
             else
             {
                 counter.StartSideDetection();
-                yield return StartCoroutine(CalibrationStep("Mexe o braço que vais usar\n(dobra e estica o cotovelo)", 4));
+                yield return StartCoroutine(CalibrationStep("Mexa o braço que vai usar\n(dobre e estique o cotovelo)", 4));
                 counter.FinishSideDetection();
                 sideJoint = counter.Joint;
                 sideKnown = true;
@@ -216,11 +247,11 @@ namespace RehabMotion
                 else
                 {
                     // Passo 1: braço esticado
-                    yield return StartCoroutine(CalibrationStep("Calibração 1/2\nEstica o braço ao longo do corpo", 4));
+                    yield return StartCoroutine(CalibrationStep("Calibração 1/2\nEstique o braço ao longo do corpo", 4));
                     float rawRest = counter.MeasureRaw(1.5f);
 
                     // Passo 2: cotovelo todo dobrado
-                    yield return StartCoroutine(CalibrationStep("Calibração 2/2\nDobra o cotovelo ao máximo\ne mantém", 4));
+                    yield return StartCoroutine(CalibrationStep("Calibração 2/2\nDobre o cotovelo ao máximo\ne mantenha", 4));
                     float rawFlex = counter.MeasureRaw(1.5f);
 
                     if (counter.SetCalibration(rawRest, rawFlex))
@@ -231,13 +262,13 @@ namespace RehabMotion
                         calRawFlex = rawFlex;
                     }
 
-                    yield return StartCoroutine(CalibrationStep("Estica o braço\nao longo do corpo", 2));
+                    yield return StartCoroutine(CalibrationStep("Estique o braço\nao longo do corpo", 2));
                 }
             }
 
             counter.FinishCalibration();
 
-            countdownLabel.text = "Prepara-te";
+            countdownLabel.text = "Prepare-se";
             for (int i = 3; i > 0; i--)
             {
                 countdownNumber.text = i.ToString();
@@ -245,7 +276,7 @@ namespace RehabMotion
             }
 
             countdownLabel.text = "";
-            countdownNumber.text = "Vai!";
+            countdownNumber.text = "Comece!";
             yield return new WaitForSeconds(0.6f);
 
             countdownRoot.SetActive(false);
@@ -254,7 +285,7 @@ namespace RehabMotion
 
         private void RefreshJointTexts()
         {
-            execGoal.text = "Move o " + JointName(counter.Joint) + " de " + ex.StartAngle.ToString("0") + "° até " + ex.TargetAngle.ToString("0") + "°";
+            execGoal.text = "Mova o " + JointName(counter.Joint) + " de " + ex.StartAngle.ToString("0") + "° até " + ex.TargetAngle.ToString("0") + "°";
             angleText.text = JointShort(counter.Joint) + ": --";
         }
 
@@ -288,22 +319,22 @@ namespace RehabMotion
 
             if (noAngle)
             {
-                feedbackText.text = "Mostra o braço à câmara";
+                feedbackText.text = "Mostre o braço à câmara";
                 feedbackText.color = Amber;
             }
             else if (counter.InTarget)
             {
-                feedbackText.text = "Boa! Agora volta devagar à posição inicial";
+                feedbackText.text = "Boa! Agora volte devagar à posição inicial";
                 feedbackText.color = Green;
             }
             else if (counter.Progress > 0.6f)
             {
-                feedbackText.text = "Quase lá, continua!";
+                feedbackText.text = "Quase lá, continue!";
                 feedbackText.color = Blue;
             }
             else
             {
-                feedbackText.text = "Faz o movimento devagar";
+                feedbackText.text = "Faça o movimento devagar";
                 feedbackText.color = Color.white;
             }
 
@@ -402,7 +433,7 @@ namespace RehabMotion
             instGoal = NewLabel("Objetivo", card.transform, V(0.06f, 0.20f), V(0.94f, 0.30f), "", 20, 40, TextAlignmentOptions.Left, FontStyles.Bold);
             instGoal.color = Amber;
 
-            NewButton("Comecar", card.transform, V(0.25f, 0.04f), V(0.75f, 0.17f), "Começar exercício", Green, () => gsm.StartExecution());
+            NewButton("Comecar", card.transform, V(0.25f, 0.04f), V(0.75f, 0.17f), "Começar exercício", Pine, () => gsm.StartExecution());
         }
 
         private void BuildExecution()
@@ -470,8 +501,10 @@ namespace RehabMotion
             sumStats = NewLabel("Dados", card.transform, V(0.08f, 0.26f), V(0.92f, 0.78f), "", 24, 60, TextAlignmentOptions.Center);
             sumStats.lineSpacing = 15f;
 
-            NewButton("Repetir", card.transform, V(0.06f, 0.06f), V(0.48f, 0.20f), "Repetir exercício", Green, () => gsm.StartExecution());
-            NewButton("Inicio", card.transform, V(0.52f, 0.06f), V(0.94f, 0.20f), "Voltar ao início", Grey, () => gsm.Restart());
+            // "Repetir" passa outra vez pelo início guiado (distância, braços em T, 3-2-1)
+            NewButton("Repetir", card.transform, V(0.06f, 0.06f), V(0.48f, 0.20f), "Repetir exercício", Pine,
+                () => { if (gsm.UseGuidedStart) gsm.Restart(); else gsm.StartExecution(); });
+            NewButton("Inicio", card.transform, V(0.52f, 0.06f), V(0.94f, 0.20f), "Voltar aos exercícios", Grey, () => gsm.ShowExerciseList());
         }
 
         // ---------------------------------------------------------------- auxiliares de UI

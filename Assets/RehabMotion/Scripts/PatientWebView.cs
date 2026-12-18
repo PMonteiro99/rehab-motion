@@ -29,6 +29,7 @@ namespace RehabMotion
             public string code;
             public string pin;
             public string exercise;
+            public int messageId;
         }
 
         [Serializable]
@@ -50,6 +51,7 @@ namespace RehabMotion
             public string message;
             public string patient;
             public ExerciseData[] exercises;
+            public PatientMessage[] messages;
         }
 
         private void Start()
@@ -62,20 +64,20 @@ namespace RehabMotion
 
             if (gsm == null)
             {
-                Debug.LogError("[PatientWebView] GameStateManager n„o encontrado.");
+                Debug.LogError("[PatientWebView] GameStateManager n√£o encontrado.");
                 return;
             }
 
             if (recorder == null)
             {
-                Debug.LogError("[PatientWebView] SessionRecorder n„o encontrado.");
+                Debug.LogError("[PatientWebView] SessionRecorder n√£o encontrado.");
                 return;
             }
 
             if (!gsm.UseWebViewPatientUI)
             {
                 Debug.LogWarning(
-                    "[PatientWebView] A interface WebView est· desativada no GameManager."
+                    "[PatientWebView] A interface WebView est√° desativada no GameManager."
                 );
                 return;
             }
@@ -90,13 +92,16 @@ namespace RehabMotion
                 },
                 ld: message =>
                 {
-                    Debug.Log("[PatientWebView] P·gina carregada: " + message);
+                    Debug.Log("[PatientWebView] P√°gina carregada: " + message);
                     pageLoaded = true;
                 }
             );
 
             webView.SetVisibility(true);
             webView.LoadURL("http://localhost:5173/");
+
+            // Bot√£o "Voltar aos exerc√≠cios" do resumo
+            gsm.OnExerciseListRequested += ShowExerciseList;
         }
 
         // -------------------------------------------------
@@ -115,7 +120,7 @@ namespace RehabMotion
             }
             catch (Exception e)
             {
-                Debug.LogError("[PatientWebView] JSON inv·lido: " + e.Message);
+                Debug.LogError("[PatientWebView] JSON inv√°lido: " + e.Message);
                 return;
             }
 
@@ -137,9 +142,19 @@ namespace RehabMotion
                     LogoutPatient();
                     break;
 
+                case "markMessageRead":
+                    if (PatientSession.IsLoggedIn && request.messageId > 0)
+                    {
+                        PatientSession.RemoveMessage(request.messageId);
+                        StartCoroutine(RehabApiClient.MarkMessageRead(
+                            recorder.ApiUrl, recorder.ApiKey, request.messageId,
+                            error => { if (error != null) Debug.LogWarning("[PatientWebView] Mensagem n√£o marcada como lida: " + error); }));
+                    }
+                    break;
+
                 default:
                     Debug.LogWarning(
-                        "[PatientWebView] AÁ„o desconhecida: " + request.action
+                        "[PatientWebView] A√ß√£o desconhecida: " + request.action
                     );
                     break;
             }
@@ -156,7 +171,7 @@ namespace RehabMotion
 
             if (string.IsNullOrEmpty(code))
             {
-                SendError("Introduza o cÛdigo do paciente.");
+                SendError("Introduza o c√≥digo do paciente.");
                 yield break;
             }
 
@@ -201,6 +216,19 @@ namespace RehabMotion
                 yield break;
             }
 
+            // Mensagens do especialista: se falhar, o login continua sem elas
+            string messagesError = null;
+            yield return RehabApiClient.LoadMessages(
+                recorder.ApiUrl,
+                recorder.ApiKey,
+                error => messagesError = error
+            );
+            if (messagesError != null)
+            {
+                Debug.LogWarning("[PatientWebView] Mensagens n√£o carregadas: " + messagesError);
+                PatientSession.SetMessages(null);
+            }
+
             recorder.RetryPending();
 
             BuildPlanExercises();
@@ -209,9 +237,10 @@ namespace RehabMotion
             {
                 type = "login",
                 success = true,
-                message = "Sess„o iniciada com sucesso.",
+                message = "Sess√£o iniciada com sucesso.",
                 patient = PatientSession.Code,
-                exercises = exerciseData.ToArray()
+                exercises = exerciseData.ToArray(),
+                messages = CurrentMessages()
             };
 
             busy = false;
@@ -220,7 +249,7 @@ namespace RehabMotion
         }
 
         // -------------------------------------------------
-        // ConstruÁ„o do plano
+        // Constru√ß√£o do plano
         // -------------------------------------------------
 
         private void BuildPlanExercises()
@@ -251,7 +280,7 @@ namespace RehabMotion
                 if (asset == null)
                 {
                     Debug.LogWarning(
-                        "[PatientWebView] ExercÌcio n„o encontrado: " +
+                        "[PatientWebView] Exerc√≠cio n√£o encontrado: " +
                         item.exercise
                     );
 
@@ -278,20 +307,20 @@ namespace RehabMotion
             }
 
             Debug.Log(
-                "[PatientWebView] ExercÌcios carregados: " +
+                "[PatientWebView] Exerc√≠cios carregados: " +
                 planExercises.Count
             );
         }
 
         // -------------------------------------------------
-        // SeleÁ„o do exercÌcio
+        // Sele√ß√£o do exerc√≠cio
         // -------------------------------------------------
 
         private void SelectExercise(string exerciseCode)
         {
             if (!PatientSession.IsLoggedIn)
             {
-                SendError("… necess·rio iniciar sess„o.");
+                SendError("√â necess√°rio iniciar sess√£o.");
                 return;
             }
 
@@ -305,14 +334,14 @@ namespace RehabMotion
 
             if (index < 0 || index >= planExercises.Count)
             {
-                SendError("N„o foi possÌvel encontrar esse exercÌcio.");
+                SendError("N√£o foi poss√≠vel encontrar esse exerc√≠cio.");
                 return;
             }
 
             ExerciseDefinition selected = planExercises[index];
 
             Debug.Log(
-                "[PatientWebView] ExercÌcio selecionado: " +
+                "[PatientWebView] Exerc√≠cio selecionado: " +
                 selected.DisplayName
             );
 
@@ -322,6 +351,40 @@ namespace RehabMotion
                 planExercises.ToArray(),
                 selected
             );
+        }
+
+        // -------------------------------------------------
+        // Voltar √† lista (depois do resumo do exerc√≠cio)
+        // -------------------------------------------------
+
+        private void ShowExerciseList()
+        {
+            if (webView == null) return;
+
+            webView.SetVisibility(true);
+
+            if (PatientSession.IsLoggedIn)
+                StartCoroutine(RefreshMessages());
+        }
+
+        private IEnumerator RefreshMessages()
+        {
+            string error = null;
+            yield return RehabApiClient.LoadMessages(recorder.ApiUrl, recorder.ApiKey, e => error = e);
+            if (error != null) yield break;   // mant√©m as que j√° estavam no ecr√£
+
+            SendResponse(new ReactResponse
+            {
+                type = "messages",
+                success = true,
+                messages = CurrentMessages()
+            });
+        }
+
+        private static PatientMessage[] CurrentMessages()
+        {
+            var list = new List<PatientMessage>(PatientSession.Messages);
+            return list.ToArray();
         }
 
         // -------------------------------------------------
@@ -342,7 +405,7 @@ namespace RehabMotion
             {
                 type = "logout",
                 success = true,
-                message = "Sess„o terminada."
+                message = "Sess√£o terminada."
             };
 
             webView.SetVisibility(true);
@@ -379,7 +442,7 @@ namespace RehabMotion
             if (webView == null || !pageLoaded)
             {
                 Debug.LogWarning(
-                    "[PatientWebView] WebView ainda n„o est· pronto."
+                    "[PatientWebView] WebView ainda n√£o est√° pronto."
                 );
                 return;
             }
@@ -395,6 +458,8 @@ namespace RehabMotion
 
         private void OnDestroy()
         {
+            if (gsm != null) gsm.OnExerciseListRequested -= ShowExerciseList;
+
             if (webView != null)
             {
                 webView.SetVisibility(false);

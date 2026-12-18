@@ -15,6 +15,17 @@ namespace RehabMotion
         public float target_angle;   // ponta final do movimento (graus)
     }
 
+    // Mensagem do especialista para o paciente (vem de GET /me/messages). Nomes iguais ao JSON da API.
+    [Serializable]
+    public class PatientMessage
+    {
+        public int id;
+        public string kind;           // "elogio" | "melhorar" | "lembrete"
+        public string body;
+        public string created_at;     // ISO 8601
+        public string exercise_name;  // exercício da sessão a que se refere (pode vir vazio)
+    }
+
     // Quem está com login na app (só em memória: fechar a app = novo login).
     public static class PatientSession
     {
@@ -22,6 +33,7 @@ namespace RehabMotion
         public static string Token { get; private set; }
         public static DateTime ExpiresAtUtc { get; private set; }
         public static IReadOnlyList<PlanItem> Plan { get; private set; } = Array.Empty<PlanItem>();
+        public static IReadOnlyList<PatientMessage> Messages { get; private set; } = Array.Empty<PatientMessage>();
 
         public static bool IsLoggedIn => !string.IsNullOrEmpty(Token) && DateTime.UtcNow < ExpiresAtUtc;
 
@@ -42,11 +54,26 @@ namespace RehabMotion
             OnChanged?.Invoke();
         }
 
+        public static void SetMessages(IReadOnlyList<PatientMessage> messages)
+        {
+            Messages = messages ?? Array.Empty<PatientMessage>();
+            OnChanged?.Invoke();
+        }
+
+        public static void RemoveMessage(int id)
+        {
+            var left = new List<PatientMessage>();
+            foreach (var m in Messages) if (m.id != id) left.Add(m);
+            Messages = left;
+            OnChanged?.Invoke();
+        }
+
         public static void Logout()
         {
             Code = null;
             Token = null;
             Plan = Array.Empty<PlanItem>();
+            Messages = Array.Empty<PatientMessage>();
             OnChanged?.Invoke();
         }
     }

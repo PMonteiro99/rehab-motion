@@ -327,6 +327,18 @@ namespace RehabMotion
             return valid;
         }
 
+        // Calibração só com o braço esticado (pose em T do SessionStartFlow).
+        // O valor "dobrado" não é medido: estima-se deslocando o valor por omissão pela mesma
+        // diferença, o que mantém a escala da correção e acerta o ponto de partida.
+        public bool SetRestOnlyCalibration(float rawRest)
+        {
+            if (float.IsNaN(rawRest) || rawRest < 110f || rawRest > 185f)
+                return SetCalibration(float.NaN, float.NaN);
+
+            float rawFlex = fallbackRawFlex + (rawRest - fallbackRawRest);
+            return SetCalibration(rawRest, rawFlex);
+        }
+
         private float Correct(float raw)
         {
             if (!_correctable)

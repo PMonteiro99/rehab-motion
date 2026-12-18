@@ -8,6 +8,8 @@ Documentação interativa (testar pedidos no browser):
 Fluxo da app (paciente):
     POST /auth/patient {code, pin}  -> token (válido 12 h)
     GET  /me/plan                   -> exercícios atribuídos pelo especialista
+    GET  /me/messages               -> mensagens do especialista ainda por ler
+    POST /me/messages/{id}/read     -> o paciente viu a mensagem
     POST /sessions                  -> envia a sessão (o paciente vem do token)
 Todos com o header "Authorization: Bearer <token>" (exceto o login).
 """
@@ -23,8 +25,8 @@ from sqlalchemy import select
 
 from analyze import analyze
 from . import auth
-from .database import (ExerciseSession, Patient, Prescription, Repetition, SessionLocal,
-                       init_db)
+from .database import (ExerciseSession, Patient, PatientMessage, Prescription, Repetition,
+                       SessionLocal, init_db, utcnow)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RAW_DIR = os.path.join(HERE, "..", "data", "raw")
@@ -158,6 +160,38 @@ def my_plan(pat: Patient = Depends(current_patient), database=Depends(db)):
     return [{"exercise": p.exercise_code, "name": p.exercise.name, "joint": p.exercise.joint,
              "reps": p.reps, "start_angle": p.start_angle, "target_angle": p.target_angle}
             for p in rows]
+
+
+@app.get("/me/messages", dependencies=[Depends(check_key)])
+def my_messages(pat: Patient = Depends(current_patient), database=Depends(db)):
+    """Mensagens do especialista que o paciente ainda não viu (mais recentes primeiro, máx. 5)."""
+    rows = database.scalars(
+        select(PatientMessage)
+        .where(PatientMessage.patient_id == pat.id, PatientMessage.read_at.is_(None))
+        .order_by(PatientMessage.created_at.desc(), PatientMessage.id.desc())
+        .limit(5)).all()
+    uids = [m.session_uid for m in rows if m.session_uid]
+    names = {}
+    if uids:
+        for uid, name, ex in database.execute(
+                select(ExerciseSession.uid, ExerciseSession.exercise_name, ExerciseSession.exercise)
+                .where(ExerciseSession.uid.in_(uids))):
+            names[uid] = name or ex
+    return [{"id": m.id, "kind": m.kind, "body": m.body,
+             "created_at": m.created_at.isoformat() if m.created_at else None,
+             "exercise_name": names.get(m.session_uid)} for m in rows]
+
+
+@app.post("/me/messages/{message_id}/read", dependencies=[Depends(check_key)])
+def read_message(message_id: int, pat: Patient = Depends(current_patient), database=Depends(db)):
+    """Marca a mensagem como vista. Só funciona para mensagens do próprio paciente."""
+    msg = database.get(PatientMessage, message_id)
+    if msg is None or msg.patient_id != pat.id:
+        raise HTTPException(404, "Mensagem não encontrada.")
+    if msg.read_at is None:
+        msg.read_at = utcnow()
+        database.commit()
+    return {"id": msg.id, "read_at": msg.read_at.isoformat()}
 
 
 @app.post("/sessions", dependencies=[Depends(check_key)])

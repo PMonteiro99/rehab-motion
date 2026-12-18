@@ -91,6 +91,26 @@ class Prescription(Base):
     exercise: Mapped[Exercise] = relationship()
 
 
+class PatientMessage(Base):
+    """Mensagem curta do especialista para o paciente (aparece na app no próximo login).
+
+    kind: "elogio" | "melhorar" | "lembrete". read_at fica preenchido quando o paciente a vê.
+    """
+    __tablename__ = "patient_messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    patient_id: Mapped[int] = mapped_column(ForeignKey("patients.id", ondelete="CASCADE"), index=True)
+    specialist_id: Mapped[str | None] = mapped_column(String(36))
+    session_uid: Mapped[str | None] = mapped_column(String(64))   # sessão a que se refere (opcional)
+    kind: Mapped[str] = mapped_column(String(16), default="elogio", server_default="elogio")
+    body: Mapped[str] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow,
+                                                 server_default=func.now())
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    patient: Mapped[Patient] = relationship()
+
+
 class ExerciseSession(Base):
     __tablename__ = "sessions"
 

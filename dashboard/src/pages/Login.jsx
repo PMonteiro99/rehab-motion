@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { supabase } from "../supabase.js";
+import { Brand, MotionArc } from "../shared/MotionArc.jsx";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -11,24 +12,31 @@ export default function Login() {
     e.preventDefault();
     setBusy(true); setError(null);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) setError(error.message === "Invalid login credentials" ? "Email ou password errados." : error.message);
+    if (error) setError(error.message === "Invalid login credentials" ? "Email ou palavra-passe errados." : error.message);
     setBusy(false);
   }
 
   return (
-    <div className="center-page">
-      <form className="card narrow" onSubmit={submit}>
-        <div className="brand big"><span className="brand-mark" aria-hidden="true" />RehabMotion</div>
-        <p className="muted">Área do especialista</p>
-        <label>Email
-          <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        </label>
-        <label>Password
-          <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-        </label>
-        {error && <div className="error">{error}</div>}
-        <button className="btn primary" disabled={busy}>{busy ? "A entrar…" : "Entrar"}</button>
-      </form>
-    </div>
+    <main className="login">
+      <section className="login-form">
+        <Brand role="Área do especialista" />
+        <form className="login-box" onSubmit={submit}>
+          <h1>Entrar na área do especialista</h1>
+          <label className="field">Email
+            <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          </label>
+          <label className="field">Palavra-passe
+            <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          </label>
+          {error && <div className="alert error" role="alert">{error}</div>}
+          <button className="btn primary block" disabled={busy}>{busy ? "A entrar…" : "Entrar"}</button>
+          <p className="muted small">As contas de especialista são criadas pela equipa do projeto no Supabase.</p>
+        </form>
+      </section>
+      <aside className="login-aside on-dark" aria-hidden="true">
+        <MotionArc joint="RightElbow" start={160} target={60} size={340} />
+        <p>Veja cada repetição dos seus pacientes e ajuste o plano a partir daqui.</p>
+      </aside>
+    </main>
   );
 }

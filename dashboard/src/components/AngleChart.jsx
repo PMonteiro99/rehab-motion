@@ -24,23 +24,23 @@ export default function AngleChart({ serie, reps, rest, target }) {
     <div className="chart" role="img" aria-label="Ângulo da articulação ao longo da sessão, com as repetições assinaladas (tabela abaixo)">
       <ResponsiveContainer width="100%" height={320}>
         <LineChart data={data} margin={{ top: 16, right: 72, bottom: 8, left: 0 }}>
-          <CartesianGrid stroke="var(--grid)" vertical={false} />
+          <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
           {reps.map((r) => (
             <ReferenceArea key={r.n} x1={r.t_start} x2={r.t_end} ifOverflow="hidden"
               fill={r.valid ? "var(--good-tint)" : "var(--bad-tint)"} fillOpacity={1} stroke="none"
-              label={{ value: `${r.n}${r.valid ? "" : " ✕"}`, position: "insideTop", fill: "var(--text-2)", fontSize: 11 }} />
+              label={{ value: `${r.n}${r.valid ? "" : " ✕"}`, position: "insideTop", fill: "var(--ink-2)", fontSize: 11, fontFamily: "var(--font)" }} />
           ))}
           <XAxis dataKey="t" type="number" domain={["dataMin", "dataMax"]} unit=" s" tickCount={8}
-                 tick={{ fill: "var(--text-2)", fontSize: 12 }} axisLine={{ stroke: "var(--axis)" }} tickLine={false}
+                 tick={{ fill: "var(--ink-2)", fontSize: 12, fontFamily: "var(--font)" }} axisLine={{ stroke: "var(--chart-axis)" }} tickLine={false}
                  tickFormatter={(v) => Math.round(v)} />
           <YAxis unit="°" domain={[0, 180]} ticks={[0, 45, 90, 135, 180]}
-                 tick={{ fill: "var(--text-2)", fontSize: 12 }} axisLine={false} tickLine={false} width={44} />
-          {rest != null && <ReferenceLine y={rest} stroke="var(--text-2)" strokeDasharray="4 4"
-            label={{ value: `Repouso ${num(rest, 0, "°")}`, position: "right", fill: "var(--text-2)", fontSize: 11 }} />}
-          {target != null && <ReferenceLine y={target} stroke="var(--text-2)" strokeDasharray="4 4"
-            label={{ value: `Alvo ${num(target, 0, "°")}`, position: "right", fill: "var(--text-2)", fontSize: 11 }} />}
-          <Tooltip content={<Tip reps={reps} />} cursor={{ stroke: "var(--text-2)", strokeWidth: 1 }} />
-          <Line type="monotone" dataKey="a" stroke="var(--series-1)" strokeWidth={2} dot={false}
+                 tick={{ fill: "var(--ink-2)", fontSize: 12, fontFamily: "var(--font)" }} axisLine={false} tickLine={false} width={44} />
+          {rest != null && <ReferenceLine y={rest} stroke="var(--ink-2)" strokeDasharray="4 4"
+            label={{ value: `Repouso ${num(rest, 0, "°")}`, position: "right", fill: "var(--ink-2)", fontSize: 11, fontFamily: "var(--font)" }} />}
+          {target != null && <ReferenceLine y={target} stroke="var(--ink-2)" strokeDasharray="4 4"
+            label={{ value: `Alvo ${num(target, 0, "°")}`, position: "right", fill: "var(--ink-2)", fontSize: 11, fontFamily: "var(--font)" }} />}
+          <Tooltip content={<Tip reps={reps} />} cursor={{ stroke: "var(--ink-2)", strokeWidth: 1 }} />
+          <Line type="monotone" dataKey="a" stroke="var(--chart-line)" strokeWidth={2} dot={false}
                 activeDot={{ r: 5, stroke: "var(--surface)", strokeWidth: 2 }} isAnimationActive={false} />
         </LineChart>
       </ResponsiveContainer>

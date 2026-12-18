@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../supabase.js";
 import { fmtDate, num, sessionDate } from "../format.js";
-import { ErrorBox, Kpi, Loading } from "../components/Status.jsx";
+import { ErrorBox, Kpi, Loading, Stats } from "../components/Status.jsx";
 import PatientForm, { ageOf } from "../components/PatientForm.jsx";
 
 // Próximo código livre no formato P001, P002, ...
@@ -42,34 +42,37 @@ export default function Patients() {
 
   return (
     <>
-      <div className="title-row">
-        <h1>Pacientes</h1>
-        {!creating && <button className="btn primary" onClick={() => setCreating(true)}>+ Novo paciente</button>}
+      <div className="page-head">
+        <div className="title-row">
+          <h1>Pacientes</h1>
+          {!creating && <button className="btn primary push" onClick={() => setCreating(true)}>Novo paciente</button>}
+        </div>
       </div>
 
       {creating && (
-        <div className="card">
+        <section className="panel">
           <h2>Novo paciente</h2>
           <PatientForm creating initial={{ code: nextCode(rows.map((p) => p.code)) }}
             submitLabel="Criar paciente" onSubmit={createPatient} onCancel={() => setCreating(false)} />
-        </div>
+        </section>
       )}
-      <div className="kpis">
+
+      <Stats>
         <Kpi label="Pacientes" value={rows.length} />
-        <Kpi label="Sessões" value={all.length} />
-        <Kpi label="Por rever" value={pending} hint={pending ? "sessões à espera da sua revisão" : "tudo revisto"} />
-      </div>
+        <Kpi label="Sessões registadas" value={all.length} />
+        <Kpi label="Sessões por rever" value={pending} hint={pending ? "à espera da sua revisão" : "tudo revisto"} />
+      </Stats>
 
       {rows.length === 0 ? (
-        <div className="card empty">
-          <p>Ainda não tem pacientes atribuídos.</p>
-          <p className="muted small">Use “+ Novo paciente” para criar o primeiro.</p>
-        </div>
+        <section className="panel empty">
+          <p>Ainda não tem pacientes.</p>
+          <p className="small">Crie o primeiro com o botão Novo paciente. O código é gerado automaticamente.</p>
+        </section>
       ) : (
-        <div className="card">
+        <section className="panel">
           <table>
             <thead>
-              <tr><th>Paciente</th><th className="num">Idade</th><th className="num">Exercícios</th><th>Acesso</th><th className="num">Sessões</th><th>Última sessão</th><th className="num">ROM médio (última)</th><th className="num">Por rever</th><th /></tr>
+              <tr><th>Paciente</th><th className="num">Idade</th><th className="num">Exercícios</th><th>Acesso à app</th><th className="num">Sessões</th><th>Última sessão</th><th className="num">ROM médio</th><th>Revisão</th></tr>
             </thead>
             <tbody>
               {rows.map((p) => {
@@ -77,22 +80,21 @@ export default function Patients() {
                 const last = ss[0];
                 const todo = ss.filter((s) => !s.reviewed).length;
                 return (
-                  <tr key={p.id}>
-                    <td><Link to={`/pacientes/${p.code}`} className="strong">{p.code}</Link></td>
+                  <tr key={p.id} className="row-link" onClick={() => navigate(`/pacientes/${p.code}`)}>
+                    <td><Link to={`/pacientes/${p.code}`} className="code-link" onClick={(e) => e.stopPropagation()}>{p.code}</Link></td>
                     <td className="num">{p.birth_year ? `${ageOf(p.birth_year)} anos` : "—"}</td>
                     <td className="num">{p.prescriptions.filter((x) => x.active).length}</td>
-                    <td>{p.pin_updated_at ? <span className="badge good">✓ PIN</span> : <span className="badge warn">● Sem PIN</span>}</td>
+                    <td>{p.pin_updated_at ? <span className="badge good">✓ Com PIN</span> : <span className="badge warn">● Sem PIN</span>}</td>
                     <td className="num">{ss.length}</td>
-                    <td>{last ? fmtDate(sessionDate(last)) : "—"}</td>
+                    <td>{last ? fmtDate(sessionDate(last)) : <span className="muted">Nenhuma</span>}</td>
                     <td className="num">{last ? num(last.rom_mean, 0, "°") : "—"}</td>
-                    <td className="num">{todo ? <span className="badge warn">● {todo}</span> : <span className="muted">0</span>}</td>
-                    <td className="num"><Link to={`/pacientes/${p.code}`}>Abrir →</Link></td>
+                    <td>{todo ? <span className="badge warn">● {todo} por rever</span> : ss.length ? <span className="badge good">✓ Em dia</span> : <span className="muted">—</span>}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
-        </div>
+        </section>
       )}
     </>
   );

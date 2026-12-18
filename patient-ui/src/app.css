@@ -1,0 +1,71 @@
+/* App do paciente. Base visual em shared/tokens.css (igual ao dashboard).
+   Letra maior do que no dashboard: muitos pacientes são mais velhos e estão a 1–2 m do ecrã. */
+:root { font-size: 18px; }
+
+/* ------------------------------------------------------------------ login */
+.login { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr); }
+.login-form { display: flex; flex-direction: column; padding: 2.2rem clamp(1.5rem, 6vw, 5rem); background: var(--surface); }
+.login-box { margin: auto 0; padding: 3rem 0; width: 100%; max-width: 26rem; display: grid; gap: 1.2rem; }
+.login-box h1 { font-size: var(--t-2xl); }
+.login-box .lead { margin-top: -0.6rem; }
+.pin-input { letter-spacing: 0.5em; font-size: var(--t-xl) !important; font-variant-numeric: tabular-nums; }
+.login-aside {
+  background: var(--ink); color: #dfeae6;
+  display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+  gap: 1.5rem; padding: 3rem clamp(2rem, 6vw, 5rem);
+}
+.login-aside .motion-arc { width: min(380px, 85%); height: auto; margin-left: -1.5rem; }
+.login-aside p { max-width: 24ch; font-size: var(--t-xl); line-height: 1.35; color: #fff; }
+
+.lead { font-size: var(--t-lg); color: var(--ink-2); max-width: 46ch; }
+
+/* ------------------------------------------------------------------ página com sessão */
+.page { min-height: 100vh; display: flex; flex-direction: column; }
+.topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: 0.9rem clamp(1rem, 4vw, 3rem); background: var(--surface); border-bottom: 1px solid var(--line);
+}
+.topbar-right { display: flex; align-items: center; gap: 1.2rem; }
+.who { color: var(--ink-2); }
+.who strong { color: var(--ink); }
+.content { width: 100%; max-width: 62rem; margin: 0 auto; padding: 2.2rem clamp(1rem, 4vw, 2rem) 4rem; display: grid; gap: 2rem; }
+
+.intro { display: grid; gap: 0.5rem; }
+.intro h1 { font-size: var(--t-3xl); }
+
+.messages { display: grid; gap: 1rem; }
+.messages .note { animation: note-in 420ms cubic-bezier(.2,.7,.2,1) both; }
+@keyframes note-in { from { opacity: 0; transform: translateY(-6px); } }
+
+/* Lista de exercícios: linhas largas e alvos grandes, em vez de uma grelha de cartões */
+.exercise-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.exercise { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 1.5rem; padding: 1.2rem 1.5rem; }
+.exercise + .exercise { border-top: 1px solid var(--line); }
+.exercise-text { display: grid; gap: 0.15rem; }
+.exercise-text h2 { font-size: var(--t-xl); }
+.exercise-goal { margin-top: 0.35rem; font-weight: 700; }
+
+.empty { padding: 2rem; font-size: var(--t-lg); color: var(--ink-2); }
+
+.how { display: grid; gap: 0.8rem; padding-top: 1.4rem; border-top: 1px solid var(--line); }
+.how h2 { font-size: var(--t-lg); }
+.how ol { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.2rem; }
+.how li { counter-increment: step; display: flex; flex-direction: column; gap: 0.3rem; color: var(--ink-2); }
+.how li::before {
+  margin-bottom: 0.2rem;
+  content: counter(step); width: 2rem; height: 2rem; border-radius: 50%;
+  display: grid; place-items: center; background: var(--pine-tint); color: var(--pine); font-weight: 700;
+}
+.how li strong { color: var(--ink); }
+
+/* ------------------------------------------------------------------ ecrãs pequenos */
+@media (max-width: 860px) {
+  .login { grid-template-columns: 1fr; }
+  .login-aside { display: none; }
+  .how ol { grid-template-columns: 1fr; }
+}
+@media (max-width: 620px) {
+  .exercise { grid-template-columns: auto minmax(0, 1fr); }
+  .exercise .btn { grid-column: 1 / -1; }
+  .who { display: none; }
+}
