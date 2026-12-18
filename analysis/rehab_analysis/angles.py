@@ -1,3 +1,4 @@
+
 """Ângulos articulares — espelho do código Unity.
 
 - joint_angle      = AngleCalculator.AngleAt     (Vector3.Angle)
@@ -14,11 +15,16 @@ JOINTS = {
     "RightElbow": (12, 14, 16),
     "LeftShoulder": (23, 11, 13),
     "RightShoulder": (24, 12, 14),
+
     # Membros inferiores = LowerLimbAnglesProvider
     "LeftKnee": (23, 25, 27),
     "RightKnee": (24, 26, 28),
     "LeftHip": (11, 23, 25),
     "RightHip": (12, 24, 26),
+
+    # Tornozelos
+    "LeftAnkle": (25, 27, 31),
+    "RightAnkle": (26, 28, 32),
 }
 
 

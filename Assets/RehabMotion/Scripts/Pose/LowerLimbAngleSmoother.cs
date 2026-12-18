@@ -1,4 +1,3 @@
-
 using System;
 using UnityEngine;
 
@@ -23,7 +22,8 @@ namespace RehabMotion
         private bool _hasPrev;
         private LowerLimbAngles _prev;
 
-        private readonly int[] _outliers = new int[4];
+        // Agora temos 6 ângulos: 2 joelhos, 2 ancas e 2 tornozelos.
+        private readonly int[] _outliers = new int[6];
 
         private void OnEnable()
         {
@@ -56,7 +56,11 @@ namespace RehabMotion
                 LeftKnee = Smooth(raw.LeftKnee, _prev.LeftKnee, 0),
                 RightKnee = Smooth(raw.RightKnee, _prev.RightKnee, 1),
                 LeftHip = Smooth(raw.LeftHip, _prev.LeftHip, 2),
-                RightHip = Smooth(raw.RightHip, _prev.RightHip, 3)
+                RightHip = Smooth(raw.RightHip, _prev.RightHip, 3),
+
+                // Suavização dos tornozelos
+                LeftAnkle = Smooth(raw.LeftAnkle, _prev.LeftAnkle, 4),
+                RightAnkle = Smooth(raw.RightAnkle, _prev.RightAnkle, 5)
             };
 
             _prev = smooth;

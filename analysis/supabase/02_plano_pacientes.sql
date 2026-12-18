@@ -1,3 +1,4 @@
+
 -- RehabMotion · Dados do paciente, acesso à app (PIN) e plano de exercícios
 -- Correr UMA vez no Supabase > SQL Editor, DEPOIS de:
 --   1) já ter corrido o rls.sql;
@@ -110,9 +111,12 @@ grant execute on function public.set_patient_pin(integer) to authenticated;
 
 -- 8) Catálogo inicial (code = nome do asset ExerciseDefinition no Unity) ----------
 insert into public.exercises (code, name, joint, default_start_angle, default_target_angle, default_reps, active) values
-  ('FlexaoCotovelo', 'Flexão do cotovelo', 'RightElbow',    175, 45, 10, true),
-  ('AbducaoOmbro',   'Abdução do ombro',   'RightShoulder',  10, 90, 10, true)
+  ('FlexaoCotovelo', 'Flexão do cotovelo', 'RightElbow', 175, 45, 10, true),
+  ('AbducaoOmbro', 'Abdução do ombro', 'RightShoulder', 10, 90, 10, true),
+  ('FlexaoJoelho', 'Flexão do joelho', 'RightKnee', 170, 90, 10, true),
+  ('DorsiflexaoTornozeloDireito', 'Dorsiflexão do tornozelo direito', 'RightAnkle', 90, 110, 10, true),
+  ('DorsiflexaoTornozeloEsquerdo', 'Dorsiflexão do tornozelo esquerdo', 'LeftAnkle', 90, 110, 10, true)
 on conflict (code) do nothing;
--- Quando o Igor criar um exercício novo no Unity, acrescentar aqui uma linha com o
--- MESMO nome do asset, por exemplo:
--- insert into public.exercises values ('ExtensaoJoelho','Extensão do joelho','RightKnee',90,170,10,true);
+
+-- Quando for criado um exercício novo no Unity, acrescentar aqui uma linha
+-- com o MESMO nome do asset ExerciseDefinition.

@@ -46,7 +46,6 @@ namespace RehabMotion
 
         public TrackedJoint Joint => _joint;
 
-        // Leitura para o SessionRecorder (gravar o contexto usado na contagem)
         public bool IsCorrectable => _correctable;
         public float RestThreshold => _rest;
         public float TargetThreshold => _target;
@@ -63,7 +62,6 @@ namespace RehabMotion
         private float _target;
         private bool _targetIsLower;
 
-        // Calibração
         private bool _correctable;
         private bool _calibrating;
         private float _rawRest = float.NaN;
@@ -77,11 +75,9 @@ namespace RehabMotion
             public float Value;
         }
 
-        // Deteção do lado
         private bool _detecting;
         private float _lMin, _lMax, _rMin, _rMax;
 
-        // Repetição em curso
         private bool _leftRest;
         private float _leftRestTime;
         private float _peak;
@@ -142,10 +138,6 @@ namespace RehabMotion
             if (_lowerSource != null)
                 _lowerSource.OnAngles -= HandleLowerAngles;
         }
-
-        // ---------------------------------------------------------
-        // CARREGAR EXERCÍCIO
-        // ---------------------------------------------------------
 
         private void LoadExercise()
         {
@@ -327,15 +319,13 @@ namespace RehabMotion
             return valid;
         }
 
-        // Calibração só com o braço esticado (pose em T do SessionStartFlow).
-        // O valor "dobrado" não é medido: estima-se deslocando o valor por omissão pela mesma
-        // diferença, o que mantém a escala da correção e acerta o ponto de partida.
         public bool SetRestOnlyCalibration(float rawRest)
         {
             if (float.IsNaN(rawRest) || rawRest < 110f || rawRest > 185f)
                 return SetCalibration(float.NaN, float.NaN);
 
             float rawFlex = fallbackRawFlex + (rawRest - fallbackRawRest);
+
             return SetCalibration(rawRest, rawFlex);
         }
 
@@ -437,6 +427,12 @@ namespace RehabMotion
                 case TrackedJoint.RightHip:
                     return a.RightHip;
 
+                case TrackedJoint.LeftAnkle:
+                    return a.LeftAnkle;
+
+                case TrackedJoint.RightAnkle:
+                    return a.RightAnkle;
+
                 default:
                     return float.NaN;
             }
@@ -473,7 +469,6 @@ namespace RehabMotion
                 Value = raw
             });
 
-            // Guardar apenas os últimos 4 segundos
             while (_samples.Count > 0 &&
                    Time.time - _samples[0].Time > 4f)
             {
@@ -550,7 +545,6 @@ namespace RehabMotion
                 }
             }
 
-            // Voltou ao repouso sem atingir o alvo
             if (!InTarget && _leftRest)
             {
                 bool backToRest = _targetIsLower
