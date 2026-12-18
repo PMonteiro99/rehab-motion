@@ -1,280 +1,83 @@
+import { useEffect, useState } from "react";
+import { isDemo, sendToUnity, unityAvailable } from "./unity.js";
+import Login from "./pages/Login.jsx";
+import ExerciseSelection from "./pages/ExerciseSelection.jsx";
 
-import { useEffect, useState } from 'react'
-import {
-  BrowserRouter,
-  Routes,
-  Route,
-  useNavigate
-} from 'react-router-dom'
-
-import ExerciseSelection from './pages/ExerciseSelection'
-import './App.css'
-
-function Login({ onLogin, loading, error }) {
-  const [patientCode, setPatientCode] = useState('')
-  const [password, setPassword] = useState('')
-
-  function handleLogin(event) {
-    event.preventDefault()
-
-    if (!patientCode.trim()) {
-      return
-    }
-
-    if (!/^\d{6}$/.test(password)) {
-      return
-    }
-
-    onLogin(patientCode, password)
-  }
-
-  return (
-    <main className="login-page">
-      <section className="login-container">
-
-        <div className="login-brand">
-          <div className="brand-icon">R</div>
-          <span>RehabMotion</span>
-        </div>
-
-        <div className="login-content">
-          <div className="welcome-icon">✚</div>
-
-          <h1>Bem-vindo de volta!</h1>
-
-          <p className="subtitle">
-            Entre na sua conta para continuar a sua reabilitação.
-          </p>
-
-          <form onSubmit={handleLogin}>
-            <div className="form-group">
-              <label htmlFor="patientCode">
-                Código do paciente
-              </label>
-
-              <input
-                id="patientCode"
-                type="text"
-                placeholder="Introduza o seu código"
-                value={patientCode}
-                onChange={(e) => setPatientCode(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="password">
-                Palavra-passe
-              </label>
-
-              <input
-                id="password"
-                type="password"
-                placeholder="Introduza o seu PIN"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                maxLength={6}
-                inputMode="numeric"
-                pattern="[0-9]{6}"
-                required
-              />
-            </div>
-
-            {error && (
-              <p className="login-error">
-                {error}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              className="login-button"
-              disabled={loading}
-            >
-              {loading ? 'A entrar...' : 'Iniciar sessão'}
-              <span>→</span>
-            </button>
-          </form>
-
-          <p className="help-text">
-            Precisa de ajuda? Contacte o seu especialista.
-          </p>
-        </div>
-
-        <footer>
-          <span>RehabMotion</span>
-          <span>O seu progresso, a nossa prioridade.</span>
-        </footer>
-
-      </section>
-
-      <section className="login-side">
-        <div className="side-overlay">
-          <div className="side-label">
-            REABILITAÇÃO INTELIGENTE
-          </div>
-
-          <h2>
-            Cada movimento<br />
-            é um passo em frente.
-          </h2>
-
-          <p>
-            Acompanhe a sua evolução e alcance os seus objetivos,
-            um exercício de cada vez.
-          </p>
-
-          <div className="side-decoration">
-            <div className="decoration-circle">R</div>
-          </div>
-        </div>
-      </section>
-    </main>
-  )
-}
-
-function AppContent() {
-  const navigate = useNavigate()
-
-  const [exercises, setExercises] = useState([])
-  const [patient, setPatient] = useState('')
-  const [loginLoading, setLoginLoading] = useState(false)
-  const [loginError, setLoginError] = useState('')
+// Dois ecrãs: login e lista de exercícios. Sem router: dentro do WebView do Unity
+// a página pode ser servida por http:// ou file://, e um estado simples funciona nos dois.
+export default function App() {
+  const [patient, setPatient] = useState("");
+  const [exercises, setExercises] = useState([]);
+  const [messages, setMessages] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     window.onUnityMessage = (response) => {
-      console.log('Resposta do Unity:', response)
-
-      if (typeof response === 'string') {
-        try {
-          response = JSON.parse(response)
-        } catch (error) {
-          console.error('Resposta JSON inválida:', error)
-          setLoginLoading(false)
-          setLoginError('Resposta inválida recebida do Unity.')
-          return
-        }
+      if (typeof response === "string") {
+        try { response = JSON.parse(response); }
+        catch { setLoading(false); setError("A aplicação enviou uma resposta inválida. Tente de novo."); return; }
       }
-
-      if (response.type === 'login') {
-        setLoginLoading(false)
-
-        if (response.success) {
-          setPatient(response.patient || '')
-          setExercises(response.exercises || [])
-          setLoginError('')
-
-          navigate('/exercises')
-        } else {
-          setLoginError(
-            response.message || 'Não foi possível iniciar sessão.'
-          )
-        }
+      switch (response?.type) {
+        case "login":
+          setLoading(false);
+          if (response.success) {
+            setPatient(response.patient || "");
+            setExercises(response.exercises || []);
+            setMessages(response.messages || []);
+            setError("");
+          } else {
+            setError(response.message || "Não foi possível entrar. Confirme o código e o PIN.");
+          }
+          break;
+        case "messages":
+          setMessages(response.messages || []);
+          break;
+        case "refresh":   // de volta à lista depois de um exercício
+          if (response.exercises) setExercises(response.exercises);
+          setMessages(response.messages || []);
+          break;
+        case "error":
+          setLoading(false);
+          setError(response.message || "Ocorreu um erro. Tente de novo.");
+          break;
+        case "logout":
+          setPatient(""); setExercises([]); setMessages([]); setLoading(false); setError("");
+          break;
+        default:
+          break;
       }
+    };
+    return () => { delete window.onUnityMessage; };
+  }, []);
 
-      if (response.type === 'error') {
-        setLoginLoading(false)
-        setLoginError(
-          response.message || 'Ocorreu um erro.'
-        )
-      }
-
-      if (response.type === 'logout') {
-        setPatient('')
-        setExercises([])
-        setLoginLoading(false)
-        setLoginError('')
-
-        navigate('/')
-      }
+  function login(code, pin) {
+    setError("");
+    if (!sendToUnity({ action: "login", code: code.trim(), pin })) {
+      setError("Abra esta página através da aplicação RehabMotion. Para testar no browser, acrescente ?demo ao endereço.");
+      return;
     }
-
-    return () => {
-      delete window.onUnityMessage
-    }
-  }, [navigate])
-
-  function handleLogin(code, pin) {
-    if (!window.Unity || typeof window.Unity.call !== 'function') {
-      setLoginError(
-        'Não foi possível comunicar com o Unity. Abra a aplicação através do Unity.'
-      )
-      return
-    }
-
-    setLoginLoading(true)
-    setLoginError('')
-
-    window.Unity.call(
-      JSON.stringify({
-        action: 'login',
-        code: code.trim(),
-        pin: pin
-      })
-    )
+    setLoading(true);
   }
 
-  function handleSelectExercise(exercise) {
-    if (!window.Unity || typeof window.Unity.call !== 'function') {
-      console.error('Comunicação com Unity indisponível.')
-      return
-    }
-
-    window.Unity.call(
-      JSON.stringify({
-        action: 'selectExercise',
-        exercise: exercise.id
-      })
-    )
+  function dismissMessage(id) {
+    setMessages((list) => list.filter((m) => m.id !== id));
+    sendToUnity({ action: "markMessageRead", messageId: id });
   }
 
-  function handleLogout() {
-    if (!window.Unity || typeof window.Unity.call !== 'function') {
-      console.error('Comunicação com Unity indisponível.')
-      return
-    }
-
-    window.Unity.call(
-      JSON.stringify({
-        action: 'logout'
-      })
-    )
+  if (!patient) {
+    return <Login onLogin={login} loading={loading} error={error} demo={isDemo} />;
   }
 
   return (
-    <Routes>
-      <Route
-        path="/"
-        element={
-          <Login
-            onLogin={handleLogin}
-            loading={loginLoading}
-            error={loginError}
-          />
-        }
-      />
-
-      <Route
-        path="/exercises"
-        element={
-          <ExerciseSelection
-            exercises={exercises}
-            patient={patient}
-            onSelect={handleSelectExercise}
-            onLogout={handleLogout}
-          />
-        }
-      />
-    </Routes>
-  )
+    <ExerciseSelection
+      patient={patient}
+      exercises={exercises}
+      messages={messages}
+      error={error}
+      onSelect={(ex) => sendToUnity({ action: "selectExercise", exercise: ex.id })}
+      onDismissMessage={dismissMessage}
+      onLogout={() => (unityAvailable() ? sendToUnity({ action: "logout" }) : setPatient(""))}
+    />
+  );
 }
-
-function App() {
-  return (
-    <BrowserRouter>
-      <AppContent />
-    </BrowserRouter>
-  )
-}
-
-export default App

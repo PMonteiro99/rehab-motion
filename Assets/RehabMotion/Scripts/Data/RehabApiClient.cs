@@ -14,6 +14,7 @@ namespace RehabMotion
         [Serializable] private class LoginRequest { public string code; public string pin; }
         [Serializable] private class LoginResponse { public string token; public string patient; public int expires_in; }
         [Serializable] private class PlanWrapper { public PlanItem[] items; }
+        [Serializable] private class MessagesWrapper { public PatientMessage[] items; }
         [Serializable] private class ErrorResponse { public string detail; }
 
         public static IEnumerator Login(string apiUrl, string apiKey, string code, string pin, Action<string> done)
@@ -51,6 +52,36 @@ namespace RehabMotion
                 var plan = JsonUtility.FromJson<PlanWrapper>("{\"items\":" + req.downloadHandler.text + "}");
                 PatientSession.SetPlan(new List<PlanItem>(plan.items ?? Array.Empty<PlanItem>()));
                 done(null);
+            }
+        }
+
+        // Mensagens do especialista ainda por ler. Falhar aqui não impede o login.
+        public static IEnumerator LoadMessages(string apiUrl, string apiKey, Action<string> done)
+        {
+            using (var req = NewRequest(apiUrl, "/me/messages", UnityWebRequest.kHttpVerbGET, apiKey))
+            {
+                req.SetRequestHeader("Authorization", "Bearer " + PatientSession.Token);
+                yield return req.SendWebRequest();
+
+                if (req.result != UnityWebRequest.Result.Success)
+                {
+                    done(ErrorMessage(req));
+                    yield break;
+                }
+                var list = JsonUtility.FromJson<MessagesWrapper>("{\"items\":" + req.downloadHandler.text + "}");
+                PatientSession.SetMessages(new List<PatientMessage>(list.items ?? Array.Empty<PatientMessage>()));
+                done(null);
+            }
+        }
+
+        // O paciente viu a mensagem: deixa de aparecer na app e o especialista vê "Lida".
+        public static IEnumerator MarkMessageRead(string apiUrl, string apiKey, int messageId, Action<string> done)
+        {
+            using (var req = NewRequest(apiUrl, "/me/messages/" + messageId + "/read", UnityWebRequest.kHttpVerbPOST, apiKey))
+            {
+                req.SetRequestHeader("Authorization", "Bearer " + PatientSession.Token);
+                yield return req.SendWebRequest();
+                done(req.result == UnityWebRequest.Result.Success ? null : ErrorMessage(req));
             }
         }
 

@@ -5,6 +5,7 @@ namespace RehabMotion
         Positioning,
         Instruction,
         Execution,
-        Summary
+        Summary,
+        Menu        // lista de exercícios (app React visível, nada do jogo no ecrã)
     }
 }

@@ -19,3 +19,15 @@ export const fmtDate = (iso, withTime = true) => {
 
 export const num = (v, dec = 0, unit = "") =>
   v === null || v === undefined || Number.isNaN(v) ? "—" : `${Number(v).toFixed(dec).replace(".", ",")}${unit}`;
+
+// "hoje", "ontem", "há 3 dias", "12/12/2026"
+export const relDay = (iso) => {
+  if (!iso) return "—";
+  const d = new Date(iso); const day = new Date(d); day.setHours(0, 0, 0, 0);
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const n = Math.round((today - day) / 86400000);
+  if (n <= 0) return "hoje";
+  if (n === 1) return "ontem";
+  if (n < 7) return `há ${n} dias`;
+  return fmtDate(iso, false);
+};
